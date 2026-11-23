@@ -3799,6 +3799,114 @@ function decodeThomson(bytes,name){
 }
 
 /* ---------- entry point ---------- */
+/* ---------- Linux boot floppy (raw bootsect + setup + gzip-compressed zImage, no filesystem) ---------- */
+function lxInflate(src,p){
+  let bb=0,bc=0,out=new Uint8Array(1<<20),n=0;
+  const bit=()=>{if(!bc){if(p>=src.length)throw Error('eof');bb=src[p++];bc=8}const v=bb&1;bb>>=1;bc--;return v};
+  const bits=k=>{let v=0;for(let i=0;i<k;i++)v|=bit()<<i;return v};
+  const put=c=>{if(n>=out.length){const t=new Uint8Array(out.length*2);t.set(out);out=t}out[n++]=c};
+  const mk=lens=>{const count=new Uint16Array(16),offs=new Uint16Array(16),sym=new Uint16Array(lens.length);for(const l of lens)count[l]++;count[0]=0;for(let i=1;i<16;i++)offs[i]=offs[i-1]+count[i-1];for(let i=0;i<lens.length;i++)if(lens[i])sym[offs[lens[i]]++]=i;return {count,sym}};
+  const dec=t=>{let code=0,first=0,idx=0;for(let l=1;l<16;l++){code|=bit();const c=t.count[l];if(code-c<first)return t.sym[idx+(code-first)];idx+=c;first+=c;first<<=1;code<<=1}throw Error('bad code')};
+  const LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  let fin;
+  do{
+    fin=bit();const t=bits(2);
+    if(t===0){bc=0;const len=src[p]|(src[p+1]<<8);p+=4;for(let i=0;i<len;i++)put(src[p++]);continue}
+    if(t===3)throw Error('bad block');
+    let lt,dt;
+    if(t===1){const l=new Uint8Array(288);for(let i=0;i<288;i++)l[i]=i<144?8:i<256?9:i<280?7:8;lt=mk(l);dt=mk(new Uint8Array(30).fill(5))}
+    else{
+      const hlit=bits(5)+257,hdist=bits(5)+1,hclen=bits(4)+4,ord=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15],cl=new Uint8Array(19);
+      for(let i=0;i<hclen;i++)cl[ord[i]]=bits(3);
+      const ct=mk(cl),lens=new Uint8Array(hlit+hdist);let i=0;
+      while(i<hlit+hdist){const s=dec(ct);if(s<16)lens[i++]=s;else{let rep,v=0;if(s===16){if(!i)throw Error('bad lens');v=lens[i-1];rep=3+bits(2)}else if(s===17)rep=3+bits(3);else rep=11+bits(7);while(rep--)lens[i++]=v}}
+      lt=mk(lens.subarray(0,hlit));dt=mk(lens.subarray(hlit));
+    }
+    for(;;){
+      const s=dec(lt);
+      if(s<256)put(s);
+      else if(s===256)break;
+      else{const si=s-257;if(si>=29)throw Error('bad len');const len=LB[si]+bits(LE[si]),ds=dec(dt);if(ds>=30)throw Error('bad dist');const dist=DB[ds]+bits(DE[ds]);if(dist>n)throw Error('bad dist');for(let i=0;i<len;i++)put(out[n-dist])}
+    }
+  }while(!fin);
+  lxInflate.end=p;
+  return out.subarray(0,n);
+}
+function lxGunzip(b,o,end){
+  if(b[o]!==0x1f||b[o+1]!==0x8b||b[o+2]!==8)return null;
+  const flg=b[o+3];let p=o+10;
+  if(flg&4)p+=2+(b[p]|(b[p+1]<<8));
+  if(flg&8){while(b[p++]);}
+  if(flg&16){while(b[p++]);}
+  if(flg&2)p+=2;
+  const r=lxInflate(end?b.subarray(0,end):b,p);lxGunzip.end=lxInflate.end+8;return r;
+}
+function lxDevName(w){
+  if(!w)return 'none (0x0000)';
+  const M=w>>8,m=w&255,hex='0x'+w.toString(16).padStart(4,'0');
+  if(M===2)return '/dev/fd'+(m&3)+' ('+hex+')';
+  if(M===3||M===22){const base=M===3?'hd':'hd',d=(M===3?0:2)+(m>=64?1:0),pp=m&63;return '/dev/'+base+String.fromCharCode(97+d)+(pp||'')+' ('+hex+')'}
+  if(M===8)return '/dev/sd'+String.fromCharCode(97+(m>>4))+((m&15)||'')+' ('+hex+')';
+  if(M===1)return '/dev/ram'+m+' ('+hex+')';
+  return 'major '+M+', minor '+m+' ('+hex+')';
+}
+function decodeLinuxBoot(bytes){
+  if(bytes.length<8192||bytes[510]!==0x55||bytes[511]!==0xaa)return null;
+  const sig=[0xb8,0xc0,0x07,0x8e,0xd8,0xb8,0x00,0x90,0x8e,0xc0];
+  for(let i=0;i<sig.length;i++)if(bytes[i]!==sig[i])return null;
+  const SEC=512,total=Math.floor(bytes.length/SEC);
+  const text=a=>{let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return s};
+  const head=text(bytes.subarray(0,Math.min(bytes.length,65536)));
+  const ui=head.indexOf('Uncompressing Linux');
+  if(ui<0&&head.indexOf('Loading')<0)return null;
+  const setupSects=bytes[497]||4,sysSize=le16(bytes,500)*16,vid=le16(bytes,506),root=le16(bytes,508),swap=le16(bytes,502),ram=le16(bytes,504);
+  const sysStart=(1+setupSects)*SEC;
+  const sysEnd=Math.min(bytes.length,sysStart+(sysSize||bytes.length));
+  let gz=-1;
+  for(let i=Math.max(sysStart,ui>0?ui:sysStart);i<Math.min(sysEnd,sysStart+131072);i++)if(bytes[i]===0x1f&&bytes[i+1]===0x8b&&bytes[i+2]===8&&bytes[i+3]<0x20){gz=i;break}
+  if(gz<0&&ui<0)return null;
+  let kernel=null,kerr='',gzEnd=sysEnd;
+  if(gz>=0){try{kernel=lxGunzip(bytes,gz,sysEnd);if(lxGunzip.end>gz&&lxGunzip.end<=sysEnd){const q=lxGunzip.end-4,isz=(bytes[q]|(bytes[q+1]<<8)|(bytes[q+2]<<16)|(bytes[q+3]<<24))>>>0;if(isz===kernel.length)gzEnd=lxGunzip.end}}catch(e){kerr=e.message}}
+  let ver='',banner='';
+  if(kernel){const kt=text(kernel),m=/Linux version [ -~]{0,200}/.exec(kt);if(m){banner=m[0].replace(/\s+$/,'');ver=(/Linux version (\S+)/.exec(banner)||[])[1]||''}}
+  let gzTime='';if(gz>=0){const t=(bytes[gz+4]|(bytes[gz+5]<<8)|(bytes[gz+6]<<16)|(bytes[gz+7]<<24))>>>0;if(t>0)gzTime=new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' UTC'}
+  const hdrS=text(bytes.subarray(514,518))==='HdrS';
+  let sysUsed=sysEnd;let lastNZ=0;
+  const filler=bytes[bytes.length-1];
+  for(let i=total-1;i>=0;i--){let all=true;for(let j=i*SEC;j<i*SEC+SEC;j++)if(bytes[j]!==filler){all=false;break}if(!all){lastNZ=i;break}}
+  const kLast=Math.min(total-1,Math.max(Math.ceil(sysEnd/SEC)-1,0));
+  const enc=s=>new TextEncoder().encode(s);
+  const info=['Linux boot floppy (raw zImage, no filesystem)','',
+    'Kernel: '+(banner||'(could not read the version string'+(kerr?': '+kerr:'')+')'),
+    'Compressed with gzip, stamped '+(gzTime||'—'),
+    'Boot sector: Linux bootsect (55 AA), '+setupSects+' setup sector(s), system image '+sysSize.toLocaleString('en-US')+' bytes',
+    'Root device: '+lxDevName(root)+(swap?' · swap device '+lxDevName(swap):'')+(ram?' · ramdisk size '+ram+' KiB':''),
+    'Video mode: '+(vid===0xffff?'ask at boot (0xFFFF)':vid===0xfffe?'extended (0xFFFE)':vid===0xfffd?'normal (0xFFFD)':'0x'+vid.toString(16)),
+    'Setup header "HdrS": '+(hdrS?'present':'absent (pre-1.3.73 style boot sector)'),
+    'Decompressed kernel: '+(kernel?kernel.length.toLocaleString('en-US')+' bytes':'—'),
+    'Kernel ends in sector '+kLast+' of '+total+(filler?' (the rest is 0x'+filler.toString(16).toUpperCase().padStart(2,'0')+' format filler)':'')].join('\r\n')+'\r\n';
+  const mkEntry=(name,size,reader,kind,note)=>({name,path:name,size,directory:false,deleted:false,cluster:0,chain:[],kind,reader,textEnc:'',exportName:name,note:note||''});
+  const entries=[
+    mkEntry('kernel-info.txt',enc(info).length,lim=>enc(info).subarray(0,lim===undefined?undefined:lim),'INFO','Summary generated from the boot sector and kernel banner'),
+    mkEntry('bootsect.bin',SEC,segReader(bytes,[{off:0,len:SEC}],SEC),'BOOT','Sector 0: the Linux boot sector'),
+    mkEntry('setup.bin',setupSects*SEC,segReader(bytes,[{off:SEC,len:setupSects*SEC}],setupSects*SEC),'SETUP','Real-mode setup code (sectors 1–'+setupSects+')'),
+    mkEntry('zImage-system.bin',sysEnd-sysStart,segReader(bytes,[{off:sysStart,len:sysEnd-sysStart}],sysEnd-sysStart),'KERNEL','Decompressor stub + gzip-compressed kernel')
+  ];
+  if(gz>=0)entries.push(mkEntry('vmlinux.gz',gzEnd-gz,segReader(bytes,[{off:gz,len:gzEnd-gz}],gzEnd-gz),'KERNEL','gzip-compressed kernel (gunzip it to get vmlinux)'));
+  if(kernel)entries.push(mkEntry('vmlinux',kernel.length,lim=>kernel.subarray(0,lim===undefined?kernel.length:lim),'KERNEL','Decompressed kernel image'+(ver?' — Linux '+ver:'')));
+  const bootL=new Set(),kerL=new Set();
+  for(let l=0;l<=Math.min(setupSects,total-1);l++)bootL.add(l);
+  for(let l=setupSects+1;l<=kLast;l++)kerL.add(l);
+  const regions=regionsFrom(total,[{name:'Boot sector + setup',kind:'boot',lbas:bootL},{name:'Kernel (zImage system)',kind:'root',lbas:kerL}],'Unused (format filler)');
+  const label='Linux boot floppy'+(ver?' (kernel '+ver+')':'');
+  return baseDisk({fsType:'LINUX_BOOT',formatLabel:label+' · raw zImage, no filesystem · read-only',name:label,volLabel:'',bps:SEC,total,actualSectors:total,usable:total,regions,
+    boot:[['—','Kernel',banner||'—'],['—','Root device',lxDevName(root)],['—','Video mode',vid===0xffff?'ask at boot':'0x'+vid.toString(16)],['—','Setup sectors',String(setupSects)],['—','System size',sysSize.toLocaleString('en-US')+' bytes'],['—','Compressed kernel at',gz>=0?'byte '+gz.toLocaleString('en-US'):'—'],['—','gzip timestamp',gzTime||'—'],['—','Setup header (HdrS)',hdrS?'present':'absent']],
+    bootFacts:[['Type','Linux boot floppy (raw zImage)'],['Kernel',ver||'—'],['Root device',lxDevName(root)],['Filesystem','none']],
+    bootLabel:'Boot sector',bootNote:'This floppy holds a raw Linux kernel (boot sector, setup code and a gzip-compressed zImage) and no filesystem. The "files" listed are the parts of the kernel image, plus the decompressed kernel.',
+    alloc:{free:Math.max(0,total-kLast-1),used:kLast+1,reserved:0,bad:0},allocNote:'No filesystem: sectors after the kernel are unused format filler.',
+    fileEntries:entries,idLabel:'Part',kindLabel:'Kind'});
+}
 function detect(bytes,name,hint){
   hint=hint||{};
   try{const gr=decodeGenRad(bytes);if(gr)return gr}catch(_){}
@@ -3809,7 +3917,7 @@ function detect(bytes,name,hint){
       regions:[{name:'Image',start:0,sectors:total,kind:'data'}],boot:[['—','Recognised format',sn.label],['—','Note',sn.msg]],
       bootFacts:[['Recognised format',sn.label],['Status','Not decoded'],['Note',sn.msg]],bootLabel:'Image start',bootNote:sn.msg});
   }
-  const tries=[()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
+  const tries=[()=>decodeLinuxBoot(bytes),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
   for(const t of tries){
     let r=null;
     try{r=t()}catch(err){r=null}
@@ -8062,7 +8170,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.10'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.6'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
