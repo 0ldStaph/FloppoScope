@@ -296,6 +296,7 @@ body.dragging::after{content:"Drop disk image to open it";position:fixed;inset:1
 .exp-group label{display:flex;align-items:baseline;gap:8px;font-size:13px;line-height:1.35;cursor:pointer}.exp-group input{accent-color:var(--artifact-primary-brand);flex:none}
 .exp-group label{align-items:flex-start}.exp-group label input{margin-top:2px}.exp-t{min-width:0;flex:1 1 auto}
 .exp-fmt label{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:8px;align-items:start}.exp-fmt label input{margin:2px 0 0}
+.exp-sub{display:block;margin:2px 0 4px 26px;font-size:13px;line-height:1.4}.exp-sub select{max-width:100%;font:inherit;font-size:12.5px;margin-top:2px}.exp-sub-n{font-size:12px;color:var(--artifact-text-secondary,#667);margin-top:2px}
 .exp-fmt .exp-t{display:block}.exp-fmt .exp-t .muted{display:block;font-size:12px;line-height:1.35;margin-top:1px}
 .exp-group code{font-size:12px}
 .exp-note{font-size:12px;color:var(--artifact-text-secondary);margin:0;line-height:1.45}
@@ -805,6 +806,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
       </fieldset>
       <fieldset class="exp-group exp-fmt"><legend>Convert to</legend>
         <label><input type="checkbox" id="expImg" checked><span class="exp-t"><b>IMG</b> — raw sector image <span class="muted">(keeps .adf / .d64 / .dsk for non-PC disks)</span></span></label>
+        <div class="exp-sub"><span class="exp-sub-l">Checksum-error sectors in IMG / extracted files:</span> <select id="expBadMode"><option value="marker" selected>Replace with -=[BAD SECTOR]=- marker (safer)</option><option value="keep">Keep partial data (for recovery)</option></select><div class="exp-sub-n">A <code>.img.errors.txt</code> list is written next to the IMG, and a <code>_BAD_SECTOR_FILES.txt</code> list into each Files folder, whenever a disk has bad sectors.</div></div>
         <label><input type="checkbox" id="expImd"><span class="exp-t"><b>IMD</b> — ImageDisk <span class="muted">(PC MFM disks; bad sectors flagged)</span></span></label>
         <label><input type="checkbox" id="expHfe"><span class="exp-t"><b>HFE</b> — HxC Floppy Emulator <span class="muted">(PC MFM DD/HD disks)</span></span></label>
         <label><input type="checkbox" id="expDsk"><span class="exp-t"><b>DSK</b> — Extended CPC DSK <span class="muted">(keeps sector IDs, order and sizes; bad sectors flagged in ST1/ST2)</span></span></label>
@@ -820,7 +822,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
         <label><input type="checkbox" id="expHash" checked><span class="exp-t">Add SHA-256 checksums to the manifest</span></label>
         <label><input type="checkbox" id="expKeep" checked><span class="exp-t">Keep the source sub-folder structure</span></label>
       </fieldset>
-      <p class="exp-note">IMD and HFE files are rebuilt from the <em>decoded sectors</em> with standard MFM timing — they are not raw flux captures, so copy-protection timing is not preserved. Bad or missing sectors are flagged (IMD error records / HFE data CRC errors). Sources that are already IMD, HFE or Extended CPC DSK are copied unchanged. DSK output keeps each track's sector IDs, physical order and sizes (decoded flux and CPC DSK sources); for other images it is built from the C/H/S geometry. A CPC DSK source keeps its per-track layout in IMD/HFE too (e.g. a 16 × 256 B boot track next to 8 × 512 B tracks). Disks that are not PC-style MFM (Amiga, Apple, C64, Mac…) are skipped for IMD/HFE and listed in the manifest.</p>
+      <p class="exp-note">IMD and HFE files are rebuilt from the <em>decoded sectors</em> with standard MFM timing — they are not raw flux captures, so copy-protection timing is not preserved. Bad or missing sectors are flagged (IMD error records / HFE data CRC errors). Sources that are already IMD, HFE or Extended CPC DSK are copied unchanged. DSK output keeps each track's sector IDs, physical order and sizes (decoded flux and CPC DSK sources); for other images it is built from the C/H/S geometry. A CPC DSK source keeps its per-track layout in IMD/HFE too (e.g. a 16 × 256 B boot track next to 8 × 512 B tracks). Disks that are not PC-style MFM (Amiga, Apple, C64, Mac…) are skipped for IMD/HFE and listed in the manifest. A raw IMG has no per-sector error flag: unreadable sectors are always filled with the repeated <code>-=[BAD SECTOR]=-</code> marker, and checksum-error sectors are either replaced with it (default) or kept as partial data; either way a <code>.img.errors.txt</code> list names every bad sector.</p>
       <div class="exp-prog hidden" id="expProg"><progress id="expBar" max="1" value="0"></progress><span id="expProgText"></span></div>
       <div class="exp-result" id="expResult" aria-live="polite"></div>
     </div>
@@ -8060,7 +8062,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.9'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.10'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -9063,7 +9065,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   const exBase=it=>it.kind==='kf'?it.name:it.name.replace(/\.[^.\/]+$/,'');
   const RAW_EXT=new Set(['img','ima','dsk','adf','st','d64','d71','d81','flp','vfd','bin']);
   /* Decode one library item and build every requested output. Synchronous; module globals are saved/restored around it. */
-  function exDecode(it,rb,want){
+  function exDecode(it,rb,want,opt){opt=opt||{};
     const saved={fluxInfo,currentName,retroInfo,bytes,view,disk};
     const rec={name:it.name,path:(it.rel?it.rel+'/':'')+it.name,type:it.kind==='kf'?'KryoFlux track set':it.ext.toUpperCase(),sourceBytes:it.size,status:'ok',outputs:[],notes:[]};
     const outs=[];
@@ -9080,11 +9082,52 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       let geo=null,geoChecked=false;
       const getGeo=()=>{if(!geoChecked){geo=exGeo();geoChecked=true;if(!geo.err)rec.geometry=geo.cyls+' cyl × '+geo.heads+' head × '+geo.spt+' sec × '+geo.size+' B'}return geo};
       if(fluxInfo&&fluxInfo.blank)rec.notes.push('unformatted disk: no sector data, nothing exported');
+      const bmode=opt.badMode==='keep'?'keep':'marker';
+      let bpC=null;
+      const getBP=()=>{
+        if(bpC)return bpC;
+        const ssz=(fluxInfo&&fluxInfo.size)||512,r={ssz,lines:[],nMissing:0,nPartial:0,clean:img,out:img};
+        if(fluxInfo&&fluxInfo.bad&&fluxInfo.bad.size){
+          const mk=new TextEncoder().encode('-=[BAD SECTOR]=-');
+          const isMk=o=>{if(o+ssz>img.length)return false;for(let i=0;i<ssz;i++)if(img[o+i]!==mk[i%mk.length])return false;return true};
+          const gg=fluxInfo.geo||null,lbas=Array.from(fluxInfo.bad).sort((a,b)=>a-b);
+          const clean=new Uint8Array(img);
+          for(const l of lbas){
+            const o=l*ssz;if(o>=img.length)continue;
+            let st;
+            if(isMk(o)){st='unreadable - filled with marker';r.nMissing++}
+            else{
+              r.nPartial++;
+              for(let i=0;i<ssz&&o+i<clean.length;i++)clean[o+i]=mk[i%mk.length];
+              st=bmode==='marker'?'checksum error - replaced with marker':'checksum error - PARTIAL DATA KEPT (unreliable)';
+            }
+            let chs='';
+            if(gg&&gg.spt&&gg.heads){const t=Math.floor(l/gg.spt);chs=Math.floor(t/gg.heads)+'/'+(t%gg.heads)+'/'+(l%gg.spt+1)}
+            r.lines.push(l+'\t'+chs+'\t'+st);
+          }
+          r.clean=clean;r.out=bmode==='marker'?clean:img;
+        }
+        return (bpC=r);
+      };
       if(want.img&&!(fluxInfo&&fluxInfo.blank)){
         let ext='img';
         if(fluxInfo){const m=/\.([A-Za-z0-9]+)$/.exec(dn);if(m)ext=m[1].toLowerCase()}
         else if(!(retroInfo&&retroInfo.container)&&RAW_EXT.has(srcExt))ext=srcExt;
-        outs.push({fmt:'img',rel:'img/'+base+'.'+ext,data:img,note:fluxInfo?'decoded from '+(/^(scp|hfe|imd|woz|a2r|nib|g64)$/.test(srcExt)?srcExt.toUpperCase():'flux')+' ('+(fluxInfo.summary||'sector recovery')+')':(retroInfo&&retroInfo.container?'unwrapped from '+retroInfo.container:'raw sector image')});
+        let imgData=img,badNote='';
+        const bp=getBP(),ssz=bp.ssz,mode=bmode,lines=bp.lines,nMissing=bp.nMissing,nPartial=bp.nPartial;
+        imgData=bp.out;
+        if(lines.length){
+            const txt='FloppoScope bad-sector list\r\nSource image: '+it.name+'\r\nRaw image: '+base+'.'+ext+' ('+imgData.length+' bytes, '+ssz+'-byte sectors)\r\n'
+              +'Checksum-error sectors: '+(mode==='keep'?'partial data kept in the image':'replaced with the repeated -=[BAD SECTOR]=- marker')+'\r\n'
+              +'Unreadable sectors are always filled with the repeated -=[BAD SECTOR]=- marker.\r\n'
+              +'Totals: '+nMissing+' unreadable, '+nPartial+' checksum-error\r\n'
+              +'Columns: LBA <TAB> cylinder/head/sector (blank if the layout has no CHS geometry) <TAB> status\r\n\r\n'+lines.join('\r\n')+'\r\n';
+            badNote=lines.length+' bad sector(s): '+nMissing+' unreadable, '+nPartial+' checksum-error '+(mode==='keep'?'(partial data KEPT in the IMG)':'(replaced with marker)');
+            rec.imgBad={count:lines.length,partialKept:mode==='keep'?nPartial:0,missing:nMissing,replaced:mode==='marker'?nPartial:0};
+            rec.notes.push('IMG: '+badNote);
+            outs.push({fmt:'img',rel:'img/'+base+'.'+ext+'.errors.txt',data:new TextEncoder().encode(txt),note:'bad-sector list for '+base+'.'+ext+' (LBA, C/H/S, status)'});
+        }
+        outs.push({fmt:'img',rel:'img/'+base+'.'+ext,data:imgData,note:(badNote?badNote+'; ':'')+(fluxInfo?'decoded from '+(/^(scp|hfe|imd|woz|a2r|nib|g64)$/.test(srcExt)?srcExt.toUpperCase():'flux')+' ('+(fluxInfo.summary||'sector recovery')+')':(retroInfo&&retroInfo.container?'unwrapped from '+retroInfo.container:'raw sector image'))});
       }
       const cpcSrc=retroInfo&&retroInfo.hint&&retroInfo.hint.cpcTracks?retroInfo.hint:null;
       if(cpcSrc&&cpcSrc.cpcInfo)rec.geometry=cpcSrc.cpcInfo.cyl+' cyl × '+cpcSrc.cpcInfo.sides+' head · '+cpcSrc.cpcInfo.summary;
@@ -9152,10 +9195,28 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
         if(!list.length)outs.push({fmt:'files',skipped:true,reason:'no readable files (no recognised filesystem, or the disk is empty)'});
         else{
           const files=[],fails=[];let total=0;
+          const bp=getBP(),hasBad=bp.lines.length>0,flagged=[];
+          const exWith=(f,src)=>{bytes=src;try{return extractFileBytes(f)}finally{bytes=img}};
+          const mkBytes=new TextEncoder().encode('-=[BAD SECTOR]=-'.repeat(2));
+          const hasMk=d=>{for(let i=d.indexOf(mkBytes[0]);i>=0&&i+mkBytes.length<=d.length;i=d.indexOf(mkBytes[0],i+1)){let k=1;while(k<mkBytes.length&&d[i+k]===mkBytes[k])k++;if(k===mkBytes.length)return true}return false};
           for(const f of list){
             const p=safeZipPath(f);
-            try{const d=extractFileBytes(f);total+=d.length;if(total>ZIP_EXPORT_LIMIT)throw Error('more than 256 MiB of files on one disk');files.push({path:p,data:d,mtime:modMs(f.modified)})}catch(e){fails.push(p+': '+e.message)}
+            try{
+              const d=hasBad?exWith(f,bmode==='marker'?bp.clean:img):extractFileBytes(f);
+              if(hasBad){
+                const why=[];
+                if(hasMk(d))why.push('contains unreadable sector(s)');
+                if(bp.nPartial){const o=exWith(f,bmode==='marker'?img:bp.clean);let diff=o.length!==d.length;for(let i=0;!diff&&i<d.length;i++)if(o[i]!==d[i])diff=true;if(diff)why.push(bmode==='marker'?'checksum-error sector(s) replaced with marker':'checksum-error sector(s) - PARTIAL DATA KEPT')}
+                if(why.length)flagged.push(p+' - '+why.join('; '));
+              }
+              total+=d.length;if(total>ZIP_EXPORT_LIMIT)throw Error('more than 256 MiB of files on one disk');files.push({path:p,data:d,mtime:modMs(f.modified)})}catch(e){fails.push(p+': '+e.message)}
             if(disk.fsType&&String(disk.fsType).startsWith('MAC_')&&Number(f.resourceSize)>0){try{files.push({path:p+'.resourcefork',data:macReadFork(f.macForks&&f.macForks.resource)})}catch(e){fails.push(p+' [resource fork]: '+e.message)}}
+          }
+          if(flagged.length){
+            const txt='FloppoScope: files that touch bad sectors\r\nSource image: '+it.name+'\r\nChecksum-error sectors: '+(bmode==='keep'?'partial data kept in the extracted files':'replaced with the repeated -=[BAD SECTOR]=- marker')+'\r\nUnreadable sectors are always filled with the repeated -=[BAD SECTOR]=- marker.\r\n\r\n'+flagged.join('\r\n')+'\r\n';
+            files.push({path:'_BAD_SECTOR_FILES.txt',data:new TextEncoder().encode(txt)});
+            rec.filesBad={count:flagged.length,partialKept:bmode==='keep'&&bp.nPartial?flagged.filter(x=>/PARTIAL/.test(x)).length:0};
+            rec.notes.push('Files: '+flagged.length+' extracted file(s) touch bad sectors (see _BAD_SECTOR_FILES.txt)');
           }
           if(files.length)outs.push({fmt:'files',base,entries:files,note:files.length+' file(s) extracted'+(fails.length?'; '+fails.length+' could not be read':''),fails});
           else outs.push({fmt:'files',skipped:true,reason:'none of the '+list.length+' file(s) could be read'+(fails[0]?' ('+fails[0]+')':'')});
@@ -9219,7 +9280,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       prog(k,items.length,'Exporting '+(k+1)+' of '+fmt(items.length)+' — '+it.name);
       await tick();
       let res;
-      try{const rb=(it.rb||await readItemBuffers(it));res=exDecode(it,rb,want)}
+      try{const rb=(it.rb||await readItemBuffers(it));res=exDecode(it,rb,want,opt)}
       catch(e){res={rec:{name:it.name,path:(it.rel?it.rel+'/':'')+it.name,type:it.ext.toUpperCase(),sourceBytes:it.size,status:'failed',outputs:[],notes:['Could not read: '+e.message]},outs:[]}}
       const rec=res.rec;recs.push(rec);
       const dirPrefix=opt.keepDirs&&it.rel?exSafePath(it.rel)+'/':'';
@@ -9303,14 +9364,14 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(!Object.values(want).some(Boolean)){res.innerHTML='<div class="exp-msg bad">Choose at least one output format.</div>';return}
     const sc=$('expScSel').checked?'selected':$('expScShown').checked?'shown':'all',idxs=library.single?[0]:expIdx(sc);
     if(!idxs.length){res.innerHTML='<div class="exp-msg bad">There are no images in that scope.</div>';return}
-    const opt={keepDirs:!library.single&&$('expKeep').checked,manifest:$('expManifest').checked,hash:$('expHash').checked};
+    const opt={keepDirs:!library.single&&$('expKeep').checked,manifest:$('expManifest').checked,hash:$('expHash').checked,badMode:$('expBadMode').value};
     let dirHandle=null,notes=[];
     if($('expOutDir').checked){
       try{dirHandle=await window.showDirectoryPicker({mode:'readwrite'})}
       catch(e){if(e&&e.name==='AbortError')return;notes.push('Writing to a folder is not available here ('+(e&&e.message||e)+'), so a ZIP was created instead.')}
     }
     exportRunning=true;exportCancel=false;
-    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expVzd','expVzdOld','expFiles','expOutZip','expOutDir','expKeep','expManifest','expHash'];
+    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expVzd','expVzdOld','expFiles','expOutZip','expOutDir','expKeep','expManifest','expHash','expBadMode'];
     ctl.forEach(id=>$(id).disabled=true);$('expCancel').disabled=false;$('expCancel').textContent='Stop';
     res.innerHTML='';$('expProg').classList.remove('hidden');renderLibrary();
     let out,err=null;
@@ -9324,6 +9385,11 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     let h='<div class="exp-msg ok"><strong>'+(out.cancelled?'Stopped after ':'Exported ')+fmt(out.recs.length)+' image'+(out.recs.length===1?'':'s')+'</strong> — '+fmt(out.nOut)+' output'+(out.nOut===1?'':'s')+', '+esc(sizeFmt(out.totalBytes))+'. '
       +(out.dir?'Files were written to the chosen folder.':'Your browser should have saved '+out.zipCount+' ZIP file'+(out.zipCount===1?'':'s')+(opt.manifest?' with manifest.csv and manifest.json included.':'.'))+'</div>';
     for(const n of notes)h+='<div class="exp-msg warn">'+esc(n)+'</div>';
+    {const kept=out.recs.reduce((n,r)=>n+(r.imgBad?r.imgBad.partialKept:0),0),repl=out.recs.reduce((n,r)=>n+(r.imgBad?r.imgBad.replaced:0),0),nImg=out.recs.filter(r=>r.imgBad).length;
+      if(kept)h+='<div class="exp-msg warn"><strong>Warning:</strong> '+fmt(kept)+' checksum-error sector'+(kept===1?'':'s')+' in the raw IMG output still contain partial data that cannot be told apart from good data inside the image. Use the <code>.img.errors.txt</code> list(s) to find them.</div>';
+      else if(nImg)h+='<div class="exp-msg warn">'+fmt(nImg)+' image'+(nImg===1?'':'s')+' had bad sectors'+(repl?' ('+fmt(repl)+' checksum-error sector'+(repl===1?'':'s')+' replaced with the <code>-=[BAD SECTOR]=-</code> marker)':'')+'. See the <code>.img.errors.txt</code> list next to each IMG.</div>'}
+    {const nf=out.recs.reduce((n,r)=>n+(r.filesBad?r.filesBad.count:0),0),nfk=out.recs.reduce((n,r)=>n+(r.filesBad?r.filesBad.partialKept:0),0);
+      if(nf)h+='<div class="exp-msg warn"><strong>'+fmt(nf)+' extracted file'+(nf===1?'':'s')+' touch bad sectors.</strong> '+(nfk?fmt(nfk)+' still contain partial data from checksum-error sectors. ':'')+'Each affected disk folder has a <code>_BAD_SECTOR_FILES.txt</code> list.</div>'}
     const sk=Object.entries(skipped);
     if(sk.length)h+='<div class="exp-msg warn"><strong>Skipped</strong><ul>'+sk.slice(0,8).map(([k,v])=>'<li>'+esc(k)+' <span class="muted">(× '+fmt(v)+')</span></li>').join('')+'</ul></div>';
     if(bad.length)h+='<div class="exp-msg bad"><strong>'+fmt(bad.length)+' image'+(bad.length===1?'':'s')+' produced nothing</strong><ul>'+bad.slice(0,8).map(r=>'<li>'+esc(r.path)+' — '+esc((r.notes[0]||(r.outputs[0]&&r.outputs[0].reason)||'failed'))+'</li>').join('')+(bad.length>8?'<li>…and '+(bad.length-8)+' more (see the manifest)</li>':'')+'</ul></div>';
