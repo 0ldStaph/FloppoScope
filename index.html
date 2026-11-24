@@ -47,7 +47,8 @@ button,input{font:inherit;color:inherit} button{cursor:pointer} .shell{max-width
   transition: filter .12s, stroke-width .12s;
 }.disk-sector:hover{filter:brightness(1.4);stroke:var(--artifact-disk-foreground);stroke-width:1.1}.disk-sector.density-0{fill:var(--artifact-density-0)}.disk-sector.density-1{fill:var(--artifact-density-1)}.disk-sector.density-2{fill:var(--artifact-density-2)}.disk-sector.density-3{fill:var(--artifact-density-3)}.disk-sector.density-4{fill:var(--artifact-density-4)}.disk-sector.filler{fill:var(--artifact-disk-filler)!important}.disk-sector.bad-sector{fill:var(--artifact-negative)}.disk-sector.file-highlight{stroke:var(--artifact-disk-file-highlight);stroke-width:1.35;filter:brightness(1.35)}.disk-sector.selected{stroke:var(--artifact-disk-selected);stroke-width:2;filter:brightness(1.5)}.diskpair.ufs-layout{display:block}.ufs-linear-map{display:block;width:100%;height:auto;max-height:420px;overflow:visible;background:var(--artifact-disk-background);border-radius:8px}.ufs-map-cell{fill:var(--artifact-disk-data)}.ufs-map-cell.boot{fill:var(--artifact-disk-boot)}.ufs-map-cell.fat{fill:var(--artifact-disk-fat)}.ufs-map-cell.root{fill:var(--artifact-disk-root)}.track-guide{fill:none;stroke:var(--artifact-disk-grid);stroke-width:.5;vector-effect:non-scaling-stroke}.hub{fill:#ffffff;stroke:var(--artifact-border-dark);stroke-width:1}.hubtext{fill:#5c6470;font:5px "SF Mono",Consolas,monospace;letter-spacing:.6px;text-anchor:middle;dominant-baseline:middle}.side-empty{fill:#5c6470;font:7px "SF Mono",Consolas,monospace;text-anchor:middle;dominant-baseline:middle}.diskmap .mapfoot{font-family:"SF Mono",Consolas,monospace}.maplegend .swatch.boot{background:var(--artifact-disk-boot)!important}.maplegend .swatch.fat{background:var(--artifact-disk-fat)!important}.maplegend .swatch.root{background:var(--artifact-disk-root)!important}.maplegend .swatch.data{background:var(--artifact-disk-data)!important}.maplegend .swatch.file{background:var(--artifact-disk-file-highlight)!important}.maplegend .swatch.bad{background:var(--artifact-negative)!important}.swatch.bad-soft{background:color-mix(in srgb,var(--artifact-negative) 50%,var(--artifact-empty))!important;border:1px solid var(--artifact-negative)}.track-sector.bad-sector{background:var(--artifact-negative)!important}.track-sector.bad-soft{background:color-mix(in srgb,var(--artifact-negative) 45%,var(--artifact-empty))!important;box-shadow:inset 0 0 0 1px var(--artifact-negative)}.maplegend .swatch.filler{background:var(--artifact-disk-filler)!important}.maplegend .swatch.density-0{background:var(--artifact-density-0)!important}.maplegend .swatch.density-1{background:var(--artifact-density-1)!important}.maplegend .swatch.density-2{background:var(--artifact-density-2)!important}.maplegend .swatch.density-3{background:var(--artifact-density-3)!important}.maplegend .swatch.density-4{background:var(--artifact-density-4)!important}
 .geometry{display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,1.7fr);gap:20px;border:1px solid var(--artifact-border-light);border-radius:8px;padding:16px;background:var(--artifact-well)}.geomfacts{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--artifact-border-light);border:1px solid var(--artifact-border-light);align-content:start}.geomfact{background:var(--artifact-background);padding:12px}.geomfact .value{font:500 19px/1.2 "SF Mono",Consolas,monospace;letter-spacing:-.04em}.geomfact .label{display:block;margin-top:6px;font-size:9px}.tracktop,.trackcontrols{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.trackcontrols{justify-content:flex-start;margin:10px 0}.trackcontrols input{width:86px;border:1px solid var(--artifact-border-dark);border-radius:5px;padding:6px;background:var(--artifact-background);font:12px "SF Mono",Consolas,monospace}.headtracks{display:grid;gap:7px}.headtrack{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:8px;border:1px solid var(--artifact-border-light);border-radius:5px;padding:7px;background:var(--artifact-background)}.headtrack.selected{border-color:var(--artifact-primary-brand);background:var(--artifact-selected)}.headlabel{font:10px "SF Mono",Consolas,monospace;color:var(--artifact-text-secondary)}.tracksectors{display:grid;grid-template-columns:repeat(auto-fit,minmax(12px,1fr));gap:3px}.track-sector{height:18px;border:0;border-radius:3px;padding:0;background:var(--artifact-empty);min-width:0;font:9px "SF Mono",Consolas,monospace;color:#fff;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px rgba(0,0,0,0.8)}.track-sector.boot{background:var(--artifact-boot)}.track-sector.fat{background:var(--artifact-fat)}.track-sector.root{background:var(--artifact-root)}.track-sector.data{background:var(--artifact-data)}.track-sector.filler{background:var(--artifact-disk-filler)!important}.track-sector:hover{outline:2px solid var(--artifact-text-primary)}.track-sector.active{outline:2px solid var(--artifact-primary-highlight);box-shadow:0 0 0 1px var(--artifact-background)}.geomnote{font-size:11px;color:var(--artifact-text-secondary);margin-top:9px}.geometry-empty{padding:22px;color:var(--artifact-text-secondary);font-size:13px;grid-column:1/-1}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.panel{border-top:1px solid var(--artifact-border-light);padding-top:13px;min-width:0}.panel h3{font-size:15px;font-weight:600;margin:0 0 12px}.tablewrap{overflow:auto;max-height:390px;border:1px solid var(--artifact-border-light);border-radius:6px}table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;padding:9px 10px;background:var(--artifact-background-light);color:var(--artifact-text-secondary);font:500 10px "SF Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;position:sticky;top:0;z-index:2}td{padding:8px 10px;border-top:1px solid var(--artifact-border-light);vertical-align:top}.mono{font:12px "SF Mono",Consolas,monospace}.muted{color:var(--artifact-text-secondary)}.bootcell{white-space:nowrap}.hexpanel{border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well);padding:12px;overflow:auto;max-height:330px}.hexrow{display:grid;grid-template-columns:56px 1fr 140px;gap:12px;font:11px/1.8 "SF Mono",Consolas,monospace;white-space:nowrap}.hexoff{color:var(--artifact-text-secondary)}.hexbytes{letter-spacing:.09em}.hexascii{color:var(--artifact-data)}.hexbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}.hexbar input{width:110px;border:1px solid var(--artifact-border-dark);border-radius:5px;padding:6px 8px;background:var(--artifact-background);font:12px "SF Mono",Consolas,monospace}.badge{display:inline-block;padding:2px 7px;border-radius:20px;background:var(--artifact-background-light);color:var(--artifact-text-secondary);font-size:10px;font-family:"SF Mono",Consolas,monospace}.fatmeter{height:13px;border-radius:3px;display:flex;overflow:hidden;background:var(--artifact-empty);margin:10px 0}.fatlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--artifact-text-secondary)}.fatlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}.file-row{cursor:pointer}.file-row:hover td{background:var(--artifact-selected)}.chain-explorer{margin-top:20px}.chain-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}.chain-head h3{margin:0}.chain-head p{margin:5px 0 0;color:var(--artifact-text-secondary);font-size:12px}.chain-summary{margin:0 0 12px;padding:10px 12px;border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well);color:var(--artifact-text-secondary);font-size:12px;overflow-wrap:anywhere}.chain-row{cursor:pointer}.chain-row:hover td,.chain-row.selected td{background:var(--artifact-selected)}.chain-row.selected td{color:var(--artifact-text-primary)}.chain-row:focus-visible{outline:2px solid var(--artifact-primary-highlight);outline-offset:-2px}.chain-table td:nth-child(1),.chain-table td:nth-child(2),.chain-table td:nth-child(3),.chain-table td:nth-child(5){font-family:"SF Mono",Consolas,monospace;font-size:11px}.disk-sector.cluster-current{stroke:var(--artifact-disk-selected);stroke-width:2.1;filter:brightness(1.28)}.filename{font-weight:550}.filekind{color:var(--artifact-text-secondary);font-size:10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.panel{border-top:1px solid var(--artifact-border-light);padding-top:13px;min-width:0}.panel h3{font-size:15px;font-weight:600;margin:0 0 12px}.tablewrap{overflow:auto;max-height:390px;border:1px solid var(--artifact-border-light);border-radius:6px}table{width:100%;border-collapse:collapse;font-size:12px}th{text-align:left;padding:9px 10px;background:var(--artifact-background-light);color:var(--artifact-text-secondary);font:500 10px "SF Mono",Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;position:sticky;top:0;z-index:2}td{padding:8px 10px;border-top:1px solid var(--artifact-border-light);vertical-align:top}.mono{font:12px "SF Mono",Consolas,monospace}.muted{color:var(--artifact-text-secondary)}.bootcell{white-space:nowrap}.hexpanel{border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well);padding:12px;overflow:auto;max-height:330px}.hexrow{display:grid;grid-template-columns:56px 1fr 140px;gap:12px;font:11px/1.8 "SF Mono",Consolas,monospace;white-space:nowrap}.hexoff{color:var(--artifact-text-secondary)}.hexbytes{letter-spacing:.09em}.hexascii{color:var(--artifact-data)}.hexbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}.hexbar input{width:110px;border:1px solid var(--artifact-border-dark);border-radius:5px;padding:6px 8px;background:var(--artifact-background);font:12px "SF Mono",Consolas,monospace}.badge{display:inline-block;padding:2px 7px;border-radius:20px;background:var(--artifact-background-light);color:var(--artifact-text-secondary);font-size:10px;font-family:"SF Mono",Consolas,monospace}.fatmeter{height:13px;border-radius:3px;display:flex;overflow:hidden;background:var(--artifact-empty);margin:10px 0}.fatlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--artifact-text-secondary)}.fatlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}.file-row{cursor:pointer}.file-row:hover td{background:var(--artifact-selected)}
+.file-row.selected td{background:var(--artifact-selected)}.file-row.selected td:first-child{box-shadow:inset 3px 0 0 var(--artifact-primary-brand)}.chain-explorer{margin-top:20px}.chain-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}.chain-head h3{margin:0}.chain-head p{margin:5px 0 0;color:var(--artifact-text-secondary);font-size:12px}.chain-summary{margin:0 0 12px;padding:10px 12px;border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well);color:var(--artifact-text-secondary);font-size:12px;overflow-wrap:anywhere}.chain-row{cursor:pointer}.chain-row:hover td,.chain-row.selected td{background:var(--artifact-selected)}.chain-row.selected td{color:var(--artifact-text-primary)}.chain-row:focus-visible{outline:2px solid var(--artifact-primary-highlight);outline-offset:-2px}.chain-table td:nth-child(1),.chain-table td:nth-child(2),.chain-table td:nth-child(3),.chain-table td:nth-child(5){font-family:"SF Mono",Consolas,monospace;font-size:11px}.disk-sector.cluster-current{stroke:var(--artifact-disk-selected);stroke-width:2.1;filter:brightness(1.28)}.filename{font-weight:550}.filekind{color:var(--artifact-text-secondary);font-size:10px}
 .boot-inspector{margin-top:20px}.boot-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin:0 0 14px}.boot-fact{min-width:0;padding:10px 12px;border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well)}.boot-fact span{display:block;color:var(--artifact-text-secondary);font-size:10px;text-transform:uppercase;letter-spacing:.06em}.boot-fact strong{display:block;margin-top:5px;font-size:12px;font-weight:600;overflow-wrap:anywhere}.boot-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,.75fr);gap:16px;align-items:start}.boot-bytes-panel,.boot-strings-panel{min-width:0}.boot-bytes-panel h4,.boot-strings-panel h4{margin:0 0 9px;font-size:12px}.boothex{max-height:475px;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:6px}.boot-byte-table{width:100%;min-width:510px;border-collapse:collapse;font-family:"SF Mono",Consolas,monospace;font-size:10px}.boot-byte-table th,.boot-byte-table td{padding:5px 7px;white-space:nowrap}.boot-byte-table th{position:sticky;top:0;background:var(--artifact-well);z-index:1}.boot-byte-table td:nth-child(1){color:var(--artifact-text-secondary)}.boot-byte-table td:nth-child(2){letter-spacing:.02em}.boot-byte{display:inline-block;min-width:1.1em;text-align:center;border-radius:2px}.boot-byte.jump,.boot-key-swatch.jump{color:var(--artifact-primary-highlight)}.boot-byte.oem{color:var(--artifact-disk-selected)}.boot-byte.bpb,.boot-key-swatch.bpb{color:var(--artifact-disk-fat)}.boot-byte.code,.boot-key-swatch.code{color:var(--artifact-density-4)}.boot-byte.signature,.boot-key-swatch.signature{color:var(--artifact-disk-file-highlight)}.boot-byte-table td:nth-child(3){color:var(--artifact-text-secondary)}.boot-byte-table td:nth-child(4){color:var(--artifact-text-secondary);font-family:system-ui,sans-serif;font-size:10px}.boot-key{display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;color:var(--artifact-text-secondary);font-size:10px}.boot-key span{display:inline-flex;align-items:center;gap:4px}.boot-key-swatch{display:inline-block;width:8px;height:8px;border:1px solid currentColor;border-radius:2px}.boot-subtext{margin:0 0 10px;color:var(--artifact-text-secondary);font-size:11px;line-height:1.5}.boot-strings{display:grid;gap:6px;max-height:250px;overflow:auto}.boot-string{display:grid;grid-template-columns:48px minmax(0,1fr);gap:3px 8px;padding:7px 8px;border:1px solid var(--artifact-border-light);border-radius:5px;background:var(--artifact-well)}.boot-string code{color:var(--artifact-text-secondary);font-family:"SF Mono",Consolas,monospace;font-size:10px}.boot-string span{overflow-wrap:anywhere;font-family:"SF Mono",Consolas,monospace;font-size:11px}.boot-string small{grid-column:2;color:var(--artifact-text-secondary);font-size:10px}.boot-empty{padding:10px;color:var(--artifact-text-secondary);font-size:11px}.signature-heading{margin-top:18px!important}.boot-signature-details{padding:10px 11px;border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well);font-size:11px;line-height:1.7;overflow-wrap:anywhere}.boot-signature-details strong{color:var(--artifact-text-primary)}
 @media(max-width:760px){.boot-layout{grid-template-columns:1fr}.chain-head{display:block}.chain-head .badge{display:inline-block;margin-top:8px}}.empty{padding:20px;color:var(--artifact-text-secondary);font-size:13px;text-align:center}.footer{border-top:1px solid var(--artifact-border-light);padding-top:14px;margin-top:35px;color:var(--artifact-text-secondary);font-size:11px}.hidden{display:none!important}
 @media(max-width:760px){.diskpair{grid-template-columns:1fr}.shell{padding:18px 16px 48px}.hero{display:block;padding-top:31px}.hero .actions{margin-top:17px}.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(3){border-left:0;padding-left:0;border-top:1px solid var(--artifact-border-light)}.stat:nth-child(4){border-top:1px solid var(--artifact-border-light)}.grid2{grid-template-columns:1fr;gap:27px}.mapgrid{grid-template-columns:repeat(30,minmax(3px,1fr))}.topline{align-items:flex-start}.quiet{display:none}}
@@ -434,6 +435,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
 .file-row.deleted td{color:var(--artifact-text-secondary)}
 .file-row.deleted .filename{font-style:italic}
 .del-badge{white-space:nowrap}
+.fill-badge{white-space:nowrap;background:rgba(217,119,6,.14);color:#9a5b00;border:1px solid rgba(217,119,6,.4);margin-left:6px;font-weight:600}
 .del-badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:var(--rc,#8a8f98)}
 .del-badge[data-recover="full"]{--rc:#2f9e44}
 .del-badge[data-recover="partial"]{--rc:#e8a317}
@@ -8170,7 +8172,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.6'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.11'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -8539,7 +8541,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   const ISSUE_LABELS={decode:'Could not decode',
     'sec-missing':'Unreadable / missing sectors','sec-marker':'Bad-sector markers in the dump','sec-crc':'Sectors with checksum errors','protection':'Anomalies / possible copy protection','flux-note':'Flux decoding notes',
     container:'Container problem','nofs':'No recognised filesystem','fs-note':'Filesystem warnings','fat-bad':'Bad clusters marked in FAT','truncated':'Truncated image',
-    bootsig:'Boot signature missing','files-unreadable':'Files that cannot be fully read','crosslink':'Cross-linked clusters','check':'Checks that could not run'};
+    bootsig:'Boot signature missing','files-unreadable':'Files that cannot be fully read','crosslink':'Cross-linked clusters','check':'Checks that could not run','filler':'Files holding only format filler'};
   const isSectorImage=b=>b&&b.length<=32*1024*1024;
 
   /* Space usage: bytes held by live files, capacity, and "unmapped" sectors (not owned by any live file/folder, not blank/filler) */
@@ -8642,6 +8644,32 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   }
 
   /* Inspect the decoded image currently held in the globals (disk / fluxInfo / retroInfo / bytes) and list problems. */
+  /* ---- format-filler detection: files whose data is a single repeated fill byte (e.g. 0xF6 from DOS FORMAT) ---- */
+  const FILL_NAME={0xf6:'0xF6 (the DOS/PC FORMAT filler byte)',0xe5:'0xE5 (the CP/M / Atari format filler byte)'};
+  const fillCache=new WeakMap();
+  const hx2=b=>'0x'+b.toString(16).toUpperCase().padStart(2,'0');
+  function fillStats(data){
+    const n=data.length;if(n<512)return null;
+    const b=data[0];
+    if(b!==0){let i=1;while(i<n&&data[i]===b)i++;if(i===n)return {byte:b,whole:true,pct:100,run:n,n}}
+    const t=data[n-1];
+    if(t===0xf6||t===0xe5){let i=n-1;while(i>0&&data[i-1]===t)i--;const run=n-i;if(run>=1024)return {byte:t,whole:false,pct:Math.max(1,Math.round(100*run/n)),run,n}}
+    return null;
+  }
+  function fillInfo(f){
+    if(!f||f.directory||f.deleted||f.virtual||!(f.size>=512)||f.size>16*1048576)return null;
+    if(fillCache.has(f)){const c=fillCache.get(f);return c||null}
+    let st=null;
+    try{st=fillStats(extractFileBytes(f))}catch(_){st=null}
+    fillCache.set(f,st||false);
+    return st;
+  }
+  const fillName=b=>FILL_NAME[b]||(hx2(b)+' (a single repeated byte)');
+  function fillWhy(st){
+    return st.whole?'The whole file is '+fillName(st.byte)+'. The directory entry exists, but no real data was written (or it was wiped) before this image was made.'
+      :'The last '+st.run.toLocaleString('en-US')+' bytes ('+st.pct+'%) of this file are '+fillName(st.byte)+'. That part is format filler, not data (the file may be truncated or never fully written).';
+  }
+  const fillBadge=st=>st.whole?'100% '+hx2(st.byte):st.pct+'% '+hx2(st.byte)+' tail';
   function collectFindings(){
     const d=disk||{},entries=d.fileEntries||[],errs=[];
     const add=(sev,kind,msg)=>{if(!errs.some(e=>e.kind===kind&&e.msg===msg))errs.push({sev,kind,msg})};
@@ -8651,6 +8679,16 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
              container:(retroInfo&&retroInfo.container)||'',flux:null,errors:errs,failed:false,serial:d.serial||''};
     try{r.usage=usageStats(d,entries,live)}catch(_){r.usage=null}
     try{
+      if(live.length&&live.length<=5000){
+        const whole=[],tail=[];
+        for(const f of live){const st=fillInfo(f);if(st)(st.whole?whole:tail).push({f,st})}
+        if(whole.length){
+          const fb=whole[0].st.byte;let n=0;for(let i=0;i<bytes.length;i++)if(bytes[i]===fb)n++;
+          const eg=whole.slice(0,3).map(x=>x.f.path||x.f.name).join(', ')+(whole.length>3?' …':'');
+          add('warn','filler',whole.length+' of '+live.length+' file'+(live.length===1?'':'s')+' consist entirely of '+fillName(fb)+' (e.g. '+eg+'), and '+Math.round(100*n/bytes.length)+'% of the image is '+hx2(fb)+'. The directory and FAT look intact, but the file data was never written or was wiped before imaging.');
+        }
+        if(tail.length){const eg=tail.slice(0,3).map(x=>(x.f.path||x.f.name)+' (last '+x.st.run.toLocaleString('en-US')+' bytes)').join(', ')+(tail.length>3?' …':'');add('warn','filler',tail.length+' file'+(tail.length===1?'':'s')+' end in a long run of '+fillName(tail[0].st.byte)+' filler: '+eg+'.')}
+      }
       if(retroInfo&&/^Container not unwrapped/i.test(retroInfo.note||''))add('warn','container',retroInfo.note);
       {const ci=retroInfo&&retroInfo.hint&&retroInfo.hint.cpcInfo;
        if(ci){
@@ -11638,6 +11676,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     $('previewPdf').classList.toggle('preview-hidden',kind!=='pdf');
     $('previewArchive').classList.toggle('preview-hidden',kind!=='archive');
     if(file&&file.warn)note='⚠ '+file.warn+(note?' · '+note:'');
+    if(file&&file.fillNote)note='⚠ '+file.fillNote+(note?' · '+note:'');
     $('previewPlaceholder').classList.toggle('preview-hidden',kind!=='none');
     
     $('previewModeToggle').classList.toggle('hidden', !file || file.directory || kind === 'none');
@@ -11898,6 +11937,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
         if(seq!==previewSeq)return;
         currentFileBytes=data;
         if(!data.length){ setPreviewState(file,'none','This file is empty.'); return; }
+        { const st=fillStats(data); file.fillNote=st?fillWhy(st):''; }
         renderPayload(file,data);
       }).catch(err=>{ if(seq===previewSeq)setPreviewState(file,'none','Could not extract '+file.name+': '+err.message); });
       return;
@@ -11916,6 +11956,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     try {
       const data = extractFileBytes(file);
       currentFileBytes = data;
+      { const st = fillStats(data); file.fillNote = st ? fillWhy(st) : ''; }
       renderPayload(file, data);
 
     } catch(err) {
@@ -12433,7 +12474,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
         }).join('');
         return `<tr class="file-row${del ? ' deleted' : ''}" tabindex="0" data-file-index="${originalIndex}" data-cluster="${x.cluster === undefined ? '' : x.cluster}">
           <td class="file-select-cell"><input class="file-select" type="checkbox" aria-label="Select ${x.directory ? 'folder ' : ''}${esc(x.path)}" ${x.directory && x.deleted ? 'disabled' : ''} ${selectedExportFiles.has(originalIndex) ? 'checked' : ''}></td>
-          <td><span class="filename"${x.note ? ' title="' + esc(x.note) + '"' : ''}>${x.archive ? '\uD83D\uDCE6 ' : x.directory ? '<span class="ico-folder">' + FOLDER_SVG_CLOSED + '</span>' : '\uD83D\uDCC4 '}${esc(x.name)}</span><br><span class="filekind">${esc(x.path)}</span></td>
+          <td><span class="filename"${x.note ? ' title="' + esc(x.note) + '"' : ''}>${x.archive ? '\uD83D\uDCE6 ' : x.directory ? '<span class="ico-folder">' + FOLDER_SVG_CLOSED + '</span>' : '\uD83D\uDCC4 '}${esc(x.name)}</span>${(() => { const st = fillInfo(x); return st ? ' <span class="badge fill-badge" title="' + esc(fillWhy(st)) + '">\u26A0 ' + esc(fillBadge(st)) + '</span>' : ''; })()}<br><span class="filekind">${esc(x.path)}</span></td>
           <td>${typeCell}</td>${extra}
           <td class="mono">${x.directory && !x.archive ? '\u2014' : isMac && !x.virtual ? sizeFmt((Number(x.size)||0) + (Number(x.resourceSize)||0)) : sizeFmt(x.size)}</td>
           <td class="mono">${x.virtual ? '\u2014' : fmt(fsIdValue(x))}</td>
@@ -12441,6 +12482,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
       }).join('') : `<tr><td colspan="${cols.length + 1}"><div class="empty">No entries found in this directory.</div></td></tr>`;
     }
 
+    markSelectedRow();
     updateExportControls(allFiles);
   }
 
@@ -12560,8 +12602,13 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     finally{updateExportControls(browseList())}
   };
   
+  function markSelectedRow(){
+    const host=$('fileRows');if(!host)return;
+    const files=browseList();
+    host.querySelectorAll('tr[data-file-index]').forEach(r=>{const on=!!selectedFile&&files[Number(r.dataset.fileIndex)]===selectedFile;r.classList.toggle('selected',on);if(on)r.setAttribute('aria-selected','true');else r.removeAttribute('aria-selected')});
+  }
   function selectFile(file){
-    selectedFile=file||null;selectedCluster=null;selectedFileSectors.clear();selectedClusterSectors.clear();
+    selectedFile=file||null;selectedCluster=null;selectedFileSectors.clear();selectedClusterSectors.clear();markSelectedRow();
     
     if (file && file.directory) {
       currentFolderPath = file.path;
