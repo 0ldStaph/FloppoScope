@@ -8172,7 +8172,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.11'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.12'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -11966,6 +11966,17 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
 
 
   /* Type dispatch for a payload (a selected file, or an entry opened from an archive). */
+  function macTextPreview(d) {
+    let out = '';
+    for (let i = 0; i < d.length; i++) {
+      const b = d[i];
+      if (b === 13) { if (d[i+1] === 10) i++; out += '\n'; }
+      else if (b === 10 || b === 9) out += String.fromCharCode(b);
+      else if (b < 32 || b === 127) out += (b === 0 ? '' : '\u00b7');
+      else out += b < 128 ? String.fromCharCode(b) : MAC_ROMAN_HIGH[b - 128];
+    }
+    return out;
+  }
   function renderPayload(file, data) {
     const image=$('previewImage'), text=$('previewText');
     try {
@@ -11984,6 +11995,13 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
           setPreviewState(file, 'text', (rt.note || 'Decoded text preview.') + (over ? ' Truncated at 256 KiB.' : ''));
           return;
         }
+      }
+
+      if (file.macForks && /^(TEXT|ttro|ttxt)$/.test(String(file.macType||'').trim())) {
+        const amt = Math.min(data.length, TEXT_PREVIEW_LIMIT);
+        text.textContent = macTextPreview(data.subarray(0, amt));
+        setPreviewState(file, 'text', 'Macintosh text (' + file.macType + ') · Mac OS Roman decoded, CR line endings converted.' + (data.length > amt ? ' Truncated at 256 KiB.' : ''));
+        return;
       }
 
       const sample = data.subarray(0, Math.min(data.length, 4096));
@@ -12035,6 +12053,11 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
 
       if (isTextFile(file, sample)) {
         const amount = Math.min(file.size, TEXT_PREVIEW_LIMIT);
+        if (file.macForks) {
+          text.textContent = macTextPreview(data.subarray(0, amount));
+          setPreviewState(file, 'text', 'Macintosh text · Mac OS Roman decoded, CR line endings converted.' + (file.size > amount ? ' Truncated at 256 KiB.' : ''));
+          return;
+        }
         const decoded = new TextDecoder('utf-8', {fatal: false}).decode(data.subarray(0, amount));
         text.textContent = decoded;
         setPreviewState(file, 'text', file.size > amount ? 'Text preview truncated at 256 KiB.' : 'Text preview · UTF-8 decoded.');
