@@ -4125,11 +4125,13 @@ function decodeAmiga(bits){
     if(pos+270*32>n)continue;
     const raw=new Array(270);for(let k=0;k<270;k++)raw[k]=rd32(bits,pos+32*k);
     const dec=(a,b)=>((((a&M55)<<1)|(b&M55))>>>0);
-    const info=dec(raw[0],raw[5]);
-    if((info>>>24)!==0xff)continue;
+    /* AmigaDOS: the info long is stored as an odd long followed by an even long, then the 16-byte label as 4 odd + 4 even longs.
+       (An older layout with all 5 odd longs first, then all 5 even, is still accepted as a fallback.) */
+    let info=dec(raw[0],raw[1]),lab=k=>dec(raw[2+k],raw[6+k]);
+    if((info>>>24)!==0xff){const i2=dec(raw[0],raw[5]);if((i2>>>24)!==0xff)continue;info=i2;lab=k=>dec(raw[1+k],raw[6+k])}
     const track=(info>>>16)&255,sec=(info>>>8)&255;
     if(track>=168||sec>=24)continue;
-    let cA=info,rX=0;for(let k=0;k<4;k++)cA=(cA^dec(raw[1+k],raw[6+k]))>>>0;
+    let cA=info,rX=0;for(let k=0;k<4;k++)cA=(cA^lab(k))>>>0;
     for(let k=0;k<10;k++)rX^=raw[k];
     const hcs=dec(raw[10],raw[11]);
     const hOk=hcs===cA||hcs===((rX&M55)>>>0);
@@ -4240,12 +4242,17 @@ function decodeMac(bits){
     prevEnd=found>=0?found+706:i+10;
     if(found<0||found+704>n){lay.push(Object.assign(base,{hasData:false}));res.push({trk,side,sec,fmt,data:new Uint8Array(512),tags:new Uint8Array(12),ok:false,hOk:true,dOk:false,noData:true});continue}
     const d=macData(nb,found),dOk=d.ok&&A62INV[nb[found]]===sec;
-    const so={trk,side,sec,fmt,data:d.out.slice(12,524),tags:d.out.slice(0,12),ok:dOk,hOk:true,dOk};
+    const so={trk,side,sec,fmt,data:d.out.slice(12,524),tags:d.out.slice(0,12),ok:dOk,hOk:true,dOk,csumOk:d.ok,dataId:A62INV[nb[found]]};
     if(d.inval)so.invalid=true;
     res.push(so);
     lay.push(Object.assign(base,{hasData:true,dAt:NA(found-3),dEnd:NA(found+704)+8,dOk,sec:so}));
     i=found+700;
   }
+  /* Some masters number the sectors in the data field differently from the address field (here: a fixed, repeatable remap such as the interleave order)
+     while every checksum is valid. When this holds for a large share of a track it is a property of the format, not damage: such sectors count as good reads.
+     An isolated mismatch stays a finding. */
+  {const cs=res.filter(x=>x.csumOk&&x.dataId>=0),mm=cs.filter(x=>x.dataId!==x.sec);
+   if(mm.length>=3&&mm.length>=0.4*cs.length){for(const x of mm){x.ok=true;x.dOk=true;x.idRemap=true}for(const e of lay)if(e.sec&&e.sec.idRemap)e.dOk=true}}
   {let hi=lastEnd;while(hi<n&&nb.at[hi]<cellsRev)hi++;
    if(hi-lastEnd>=2){let ff=0;for(let k=lastEnd;k<hi;k++)if(nb[k]===0xff)ff++;if(ff>=(hi-lastEnd)*0.85)res.tail={at:NA(lastEnd),n:ff}}}
   res.layout=lay;res.revCells=bits.revCells||bits.length;
@@ -4723,7 +4730,11 @@ function analyzeTrack(kind,t,all,want,anoms){
     const revsOk=okRevs.size;
     if(g.dup)push('dup-id',lab+': the same sector ID occurs more than once in a revolution with different data');
     if(!okc.length){
-      if(c.every(x=>x.hOk===false))push('header-crc',lab+': address/ID field fails its checksum'+(c.length>1?' in every revolution':''));
+      if(kind==='mac'&&c.every(x=>x.csumOk&&x.dataId>=0&&x.dataId!==x.sec)){
+        const m=c[0].dataId,hasM=groups.has(s0.trk+'.'+s0.side+'.'+m);
+        push('id-mismatch',lab+': address field says sector '+s0.sec+' but the data field that follows is tagged sector '+m+' and its checksum is valid'+(c.length>1?' (identical in '+revsSeen+' revolution'+(revsSeen>1?'s':'')+')':'')+' — the data is most likely sector '+m+(hasM?'':' (no address field for sector '+m+' on this track)')+', not sector '+s0.sec+'; typical of a missing/altered address field or a deliberate protection');
+      }
+      else if(c.every(x=>x.hOk===false))push('header-crc',lab+': address/ID field fails its checksum'+(c.length>1?' in every revolution':''));
       else if(revsSeen>=2&&c.every(x=>dataEq(payload(x),payload(c[0]))))push('crc-stable',lab+': data checksum error repeats identically in '+revsSeen+' revolutions — typical of a deliberate error');
       else if(revsSeen>=2)push('weak',lab+': data changes between revolutions and never verifies (weak/fuzzy bits)');
       else push('crc-error',lab+': data checksum error (only one revolution available)');
@@ -4740,6 +4751,7 @@ function analyzeTrack(kind,t,all,want,anoms){
     }else if(kind==='apple'){
       if(s0.trk!==t.cyl)push('id-mismatch',lab+': address field names track '+s0.trk+' but it was read on track '+t.cyl);
     }else if(kind==='mac'){
+      if(c.some(x=>x.idRemap))anoms.push({cat:'idremap',track:'C'+t.cyl+' H'+t.head,info:true,row:'Mac data-field sector numbers',rowNote:'On most sectors the sector number stored in the data field differs from the one in the address field (a consistent remap, e.g. the interleave order). Every data checksum is valid and the data is identical across revolutions, so these sectors are treated as good reads. Greaseweazle does not compare the two numbers either.',msg:''});
       if(s0.trk!==t.cyl||s0.side!==t.head)push('id-mismatch',lab+': address field names track '+s0.trk+' side '+s0.side+' but it was read on track '+t.cyl+' side '+t.head);
     }else{
       if(s0.track!==t.cyl+1)push('id-mismatch',lab+': header names track '+s0.track+' but it was read on track '+(t.cyl+1));
@@ -4750,7 +4762,7 @@ function analyzeTrack(kind,t,all,want,anoms){
      read note. It becomes a finding when it is widespread on the track (3+ sectors) or a sector verifies in under half of 3+ revolutions
      (not for fake-index dumps, where revolution boundaries cut sectors by construction). */
   if(inter.length){
-    const promote=inter.length>=3||(!t.fakeIdx&&inter.some(x=>x.revsSeen>=3&&x.revsOk*2<x.revsSeen));
+    const promote=false; /* a sector that verified in at least one revolution is a good read; mixed results are only a read note (conflicting checksum-valid data is still reported as 'weak') */
     for(const x of inter){const m=x.lab+': checksum verified in '+x.revsOk+' of '+x.revsSeen+' revolutions';
       if(promote)push('intermittent',m);else anoms.push({cat:'intermittent',track:'C'+t.cyl+' H'+t.head,msg:m,info:true})}
   }
@@ -8172,7 +8184,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.12'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.13'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10078,7 +10090,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       const asc = Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('');
       out += hx.padEnd(47, ' ') + ' <span class="muted">|</span> <span class="hexascii">' + esc(asc) + '</span>' + (p + 16 < end ? '\n' : '');
     }
-    {const tt = dc42TagText(n); if (tt) out += '\n\n<span class="muted">Tag  </span>' + dc42TagHex(n) + ' <span class="muted">|</span> <span class="hexascii">' + esc(dc42TagAscii(n)) + '</span>\n<span class="muted">     </span>' + esc(tt);}
+    {const tt = dc42TagText(n); if (tt) out += '\n\n<span class="muted">Tag  </span>' + dc42TagHex(n) + ' <span class="muted">|</span> <span class="hexascii">' + esc(dc42TagAscii(n)) + '</span><span style="display:block;white-space:normal;overflow-wrap:anywhere;max-width:78ch;padding-left:5ch;text-indent:0">' + esc(tt) + '</span>';}
     return out;
   }
 
@@ -10919,7 +10931,19 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
         for(const t of tracks){
           if(t.head!==h||t.cyl>=drawCyl)continue;
           const ro=outer-t.cyl*band,ri=outer-(t.cyl+1)*band,ra=ro,rb=ri;
-          if(!nom&&t.tail&&t.tail.a<0.9995)g+='<path class="rec-sec" data-gap="1" data-glean-id="rec-tail-'+t.cyl+'-'+h+'" data-title="'+esc('Side '+h+' · cylinder '+t.cyl+(L.aligned?' · sync gap left over at the end of the track · '+t.tail.n+' × FF self-sync bytes':' · sync gap at the end of the track · '+t.tail.n+' × FF self-sync bytes · '+(t.tail.a*360).toFixed(1)+'°–360.0° after index'))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+t.tail.a*TAU,A0+TAU-0.0005)+'"></path>';
+          let tailNote='';
+          if(!nom&&t.tail){
+            /* how long is a normal gap on this disk? (median FF run leading into a sector) and is a sector missing on this track? */
+            const gl=[];for(const tt of tracks)for(const q of tt.sectors)if(q.gn>0&&q.gs!==undefined)gl.push(q.gn);
+            gl.sort((a,b)=>a-b);const normGap=gl.length?gl[gl.length>>1]:0;
+            const macLike=t.sectors.length&&t.sectors.every(q=>/^sector \d+ \(track \d+ side \d/.test(q.name||''));
+            let miss=[];
+            if(macLike){const spt=12-(Math.min(79,t.cyl)>>4),have=new Set(t.sectors.map(q=>q.sn));for(let i=0;i<spt;i++)if(!have.has(i))miss.push(i)}
+            if(normGap>0&&t.tail.n>=Math.max(100,normGap*8)){
+              tailNote=' · ⚠ about '+Math.round(t.tail.n/normGap)+'× a normal gap (~'+normGap+' bytes)'+(miss.length?' · no address or data field here; sector'+(miss.length>1?'s ':' ')+miss.join(', ')+' expected in this track':' · unusually long, check for a missing or blanked sector');
+            }
+          }
+          if(!nom&&t.tail&&t.tail.a<0.9995)g+='<path class="rec-sec" data-gap="1" data-glean-id="rec-tail-'+t.cyl+'-'+h+'" data-title="'+esc('Side '+h+' · cylinder '+t.cyl+(L.aligned?' · sync gap left over at the end of the track · '+t.tail.n+' × FF self-sync bytes':' · sync gap at the end of the track · '+t.tail.n+' × FF self-sync bytes · '+(t.tail.a*360).toFixed(1)+'°–360.0° after index')+tailNote)+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+t.tail.a*TAU,A0+TAU-0.0005)+'"></path>';
           for(const q of t.sectors){
             const st=recStatus(q),loc='Side '+h+' · cylinder '+t.cyl+' · '+(q.name||('sector '+q.r+' (C'+q.c+' H'+q.h+' N'+q.n+', '+q.size+' B)'));
             const pv=q._p||q,wrap=x=>(((x%1)+1)%1)*360,ang=(x,y)=>' · '+wrap(x).toFixed(1)+'°–'+wrap(y).toFixed(1)+'° after index'+(L.aligned?' (physical position; drawn in logical order)':'');
