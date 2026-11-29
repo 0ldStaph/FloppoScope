@@ -1921,19 +1921,24 @@ function hex8(n){return '0x'+H2(n)}
 /* ---------- Amiga ADF (OFS / FFS) ---------- */
 function decodeAmiga(bytes){
   const len=bytes.length;
-  if(len!==901120&&len!==1802240)return null;
-  const hd=len===1802240,spt=hd?22:11,total=len/512,rootBlk=total/2;
+  /* 880 KB DD (11 spt) and 1.76 MB HD (22 spt) are the standard sizes. 983,040 bytes is the common
+     non-standard "960 KB" DD layout (80 cyl x 2 heads x 12 spt) written by custom trackdisk formatters;
+     it is only accepted when it carries a valid AmigaDOS volume so other 960 KB images are not misdetected. */
+  if(len!==901120&&len!==1802240&&len!==983040)return null;
+  const hd=len===1802240,x12=len===983040,spt=hd?22:x12?12:11,total=len/512,rootBlk=total/2;
+  const sizeName=hd?'HD 1.76 MB':x12?'DD 960 KB (12 sectors/track)':'DD 880 KB';
   const blk=n=>bytes.subarray(n*512,n*512+512);
   const L=(n,o)=>be32(bytes,n*512+o),S=(n,o)=>bei32(bytes,n*512+o);
   const sigDos=bytes[0]===0x44&&bytes[1]===0x4f&&bytes[2]===0x53;
   const flags=bytes[3],ffs=!!(flags&1),intl=!!(flags&2),dcache=!!(flags&4);
   const rootOk=L(rootBlk,0)===2&&S(rootBlk,508)===1;
+  if(x12&&!(sigDos&&rootOk))return null;
   /* boot block checksum */
   let sum=0;for(let i=0;i<1024;i+=4){sum+=be32(bytes,i);if(sum>0xffffffff)sum=(sum&0xffffffff)+1}
   const bootSumOk=sum===0xffffffff;
   const order=uniformOrder(80,2,spt,false);
-  const geo=makeGeo({order,label:'Amiga '+(hd?'HD 1.76 MB':'DD 880 KB'),badge:'AMIGA ADF',
-    facts:[['Format',hd?'High density · 1.76 MB':'Double density · 880 KB'],['Cylinders',80],['Heads',2],['Sectors per track',spt],['Sector size','512 B'],['Root block',fmtN(rootBlk)]].map(x=>[x[0],String(x[1])]),
+  const geo=makeGeo({order,label:'Amiga '+sizeName,badge:'AMIGA ADF',
+    facts:[['Format',hd?'High density · 1.76 MB':x12?'Double density · 960 KB · non-standard 12 sectors/track':'Double density · 880 KB'],['Cylinders',80],['Heads',2],['Sectors per track',spt],['Sector size','512 B'],['Root block',fmtN(rootBlk)]].map(x=>[x[0],String(x[1])]),
     note:'Amiga disks are addressed by block number: block = (cylinder × 2 + head) × '+spt+' + sector. Blocks are 512 bytes.'});
   const dosLabel=sigDos?('DOS\\'+flags+' · '+(ffs?'FFS':'OFS')+(intl?' · International':'')+(dcache?' · Dir cache':'')):'No DOS signature (custom bootblock)';
   const bootRows=[['0x000','Bootblock signature',sigDos?'"DOS" + flags 0x'+H2(flags):'0x'+H2(bytes[0])+H2(bytes[1])+H2(bytes[2])+H2(bytes[3])],['—','Filesystem',dosLabel],['0x004','Bootblock checksum',bootSumOk?'Valid (bootable)':'Not valid / not bootable'],['0x008','Root block pointer',fmtN(be32(bytes,8))+' (root is at block '+fmtN(rootBlk)+')']];
@@ -2007,7 +2012,7 @@ function decodeAmiga(bytes){
   try{walk(rootBlk,'',0)}catch(_){}
   const freeN=freeSet.size;
   const regions=regionsFrom(total,[{name:'Bootblock',kind:'boot',lbas:new Set([0,1])},{name:'Root block',kind:'root',lbas:new Set([rootBlk])},{name:'Bitmap blocks',kind:'fat',lbas:bmBlocks},{name:'File / directory headers',kind:'root',lbas:headerBlocks}],'File data');
-  return baseDisk({fsType:ffs?'AMIGA_FFS':'AMIGA_OFS',formatLabel:'AmigaDOS '+(ffs?'FFS':'OFS')+(intl?' Intl':'')+' · '+(hd?'HD':'DD')+' · read-only',name:volName,volLabel:volName,bps:512,total,actualSectors:total,usable:total,spt,heads:2,geo,regions,hasDates:true,
+  return baseDisk({fsType:ffs?'AMIGA_FFS':'AMIGA_OFS',formatLabel:'AmigaDOS '+(ffs?'FFS':'OFS')+(intl?' Intl':'')+' · '+(hd?'HD':x12?'DD 960K':'DD')+' · read-only',name:volName,volLabel:volName,bps:512,total,actualSectors:total,usable:total,spt,heads:2,geo,regions,hasDates:true,
     boot:[...bootRows,['—','Volume name',volName],['—','Last modified',dateOf(rootBlk,420)||'—'],['—','Created',dateOf(rootBlk,484)||'—'],['—','Bitmap valid flag',L(rootBlk,312)===0xffffffff?'Yes':'No (disk needs validation)'],['—','Free / total blocks',fmtN(freeN)+' / '+fmtN(total-2)],['—','Entries found',fmtN(entries.length)]],
     bootFacts:[['Filesystem','AmigaDOS '+(ffs?'Fast File System':'Old File System')+(intl?' (International)':'')],['Volume',volName],['Bootblock checksum',bootSumOk?'Valid (bootable)':'Not bootable']],
     bootLabel:'Bootblock (blocks 0–1)',bootNote:'The Amiga bootblock is not a FAT boot record.',
@@ -8383,7 +8388,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 
   /* ----- cheap per-file details (no full decode): capacity from size, header peek for flux files ----- */
   const FLUX_EXTS=new Set(['scp','raw','hfe','woz','a2r','nib','g64','ipf']),CONTAINER_EXTS=new Set(['dms','msa','td0','imd','fdi','mdi']);
-  const CAP_BY_SIZE={92160:'90 KB (Atari 810)',133120:'130 KB (Atari 810 ED)',143360:'140 KB (Apple II)',163840:'160 KB (5.25" SS DD)',174848:'C64 35 tracks',175531:'C64 35 tracks + error info',209664:'C64 43 tracks',210483:'C64 43 tracks + error info',184320:'180 KB (5.25" SS DD)',196608:'C64 40 tracks',327680:'320 KB (5.25" DS DD)',349696:'C64 D71',351062:'C64 D71 + error info',368640:'360 KB (5.25" DD)',409600:'400 KB (Mac 3.5" SS)',737280:'720 KB (3.5" DD)',819200:'800 KB (Mac / D81)',901120:'880 KB (Amiga DD)',1228800:'1.2 MB (5.25" HD)',1474560:'1.44 MB (3.5" HD)',1802240:'1.76 MB (Amiga HD)',2949120:'2.88 MB (3.5" ED)'};
+  const CAP_BY_SIZE={92160:'90 KB (Atari 810)',133120:'130 KB (Atari 810 ED)',143360:'140 KB (Apple II)',163840:'160 KB (5.25" SS DD)',174848:'C64 35 tracks',175531:'C64 35 tracks + error info',209664:'C64 43 tracks',210483:'C64 43 tracks + error info',184320:'180 KB (5.25" SS DD)',196608:'C64 40 tracks',327680:'320 KB (5.25" DS DD)',349696:'C64 D71',351062:'C64 D71 + error info',368640:'360 KB (5.25" DD)',409600:'400 KB (Mac 3.5" SS)',737280:'720 KB (3.5" DD)',819200:'800 KB (Mac / D81)',901120:'880 KB (Amiga DD)',983040:'960 KB (Amiga DD, 12 sectors/track)',1228800:'1.2 MB (5.25" HD)',1474560:'1.44 MB (3.5" HD)',1802240:'1.76 MB (Amiga HD)',2949120:'2.88 MB (3.5" ED)'};
   function libDetails(it){
     if(it.kind==='kf'){if(it.kfHdr)return it.kfHdr;const g=it.geom;return g?'KryoFlux · '+g.cyl+' cyl × '+g.sides+' side'+(g.sides===1?'':'s')+' · '+it.tracks+' track files':'KryoFlux · '+it.tracks+' track file'+(it.tracks===1?'':'s')}
     if(it.rawSector&&it.hdr)return it.hdr;
