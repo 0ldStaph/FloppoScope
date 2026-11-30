@@ -5004,7 +5004,8 @@ function trackLayoutGen(kind,t,all){
   }
   /* C64: the capture can overlap the index mark, so the sector that straddles it is seen at both ends of the revolution (once clipped at the start, once at the end).
      It is one physical sector: keep one copy, preferring a copy whose data verified. */
-  if(kind==='c64'){
+  /* Amiga: same situation (the sector under the index mark is decoded once at the end of the revolution and again, from the wrapped copy, at the start) */
+  if(kind==='c64'||kind==='amiga'){
     const good=x=>x.hasData&&x.dOk,keep=new Map();
     for(const e of ents){const p=keep.get(e.k);if(p&&Math.abs(e.at-p.at)>cells*0.8){if(good(e)||!good(p))keep.set(e.k,e)}else if(!p)keep.set(e.k,e)}
     ents=ents.filter(e=>{const kk=keep.get(e.k);return kk===e||!ents.some(o=>o!==e&&o.k===e.k&&Math.abs(o.at-e.at)>cells*0.8)});
@@ -5021,9 +5022,11 @@ function trackLayoutGen(kind,t,all){
     });
   }
   for(const e of ents){
-    let weak=false;
-    if(e.sec&&!e.dOk){for(const q of others){if(q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k&&!dataEq(payload(q),payload(e.sec))){weak=true;break}}}
-    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk,deleted:false,weak,short:false,keptBytes:e.size,
+    let weak=false,viaAlt=false;
+    /* Amiga: this revolution's copy failed its checksum, but another revolution / clock-recovery pass read the same sector with valid header and data checksums: the data is good (the image uses that copy) */
+    if(kind==='amiga'&&e.sec&&!e.dOk&&e.idOk){for(const q of others){if(q!==e.sec&&q.ok&&keyOf(kind,t,q)===e.k){viaAlt=true;break}}}
+    if(e.sec&&!e.dOk&&!viaAlt){for(const q of others){if(q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k&&!dataEq(payload(q),payload(e.sec))){weak=true;break}}}
+    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,deleted:false,weak,short:false,keptBytes:e.size,
       a:f(e.at),b:f(e.idEnd),c0:e.hasData?f(e.dAt):null,d:f(e.hasData?e.dEnd:e.idEnd),lba:-1,
       gs:e.gs!==undefined?f(Math.min(e.gs,e.at)):undefined,gn:e.gn,hs:!!e.hs,hn:e.hn});
   }
@@ -8184,7 +8187,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.13'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.14'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
