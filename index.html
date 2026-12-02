@@ -61,7 +61,10 @@ button,input{font:inherit;color:inherit} button{cursor:pointer} .shell{max-width
   button{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important}
 }
 
-.file-preview-panel{margin-top:14px}.preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.preview-title{display:flex;align-items:center;gap:10px}.preview-actions{display:flex;gap:8px;flex-wrap:wrap}.preview-meta{margin:10px 0;color:var(--artifact-text-secondary);font:12px/1.5 "SF Mono",Consolas,monospace;overflow-wrap:anywhere}.preview-stage{min-height:150px;max-height:560px;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:7px;background:var(--artifact-well);display:grid;place-items:center;padding:14px}.preview-placeholder{color:var(--artifact-text-secondary);text-align:center;max-width:560px}.preview-image{display:block;max-width:100%;max-height:520px;object-fit:contain}.file-preview-text{width:100%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--artifact-text-primary);font:12px/1.55 "SF Mono",Consolas,monospace}.preview-note{margin:9px 0 0;color:var(--artifact-text-secondary);font-size:12px}.preview-hidden{display:none!important}.preview-pdf{display:block;width:100%;height:500px;border:0;background:#fff;border-radius:4px}.preview-archive{width:100%;align-self:start;justify-self:stretch}.arc-sum{margin:0 0 8px;color:var(--artifact-text-secondary);font-size:12px;overflow-wrap:anywhere}.arc-wrap{overflow:auto;max-height:430px}.arc-table{width:100%;border-collapse:collapse;font:12px/1.4 "SF Mono",Consolas,monospace}.arc-table th,.arc-table td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--artifact-border-light);white-space:nowrap}.arc-table th{position:sticky;top:0;background:var(--artifact-well);color:var(--artifact-text-secondary);font-weight:600}.arc-table td.arc-name{white-space:normal;overflow-wrap:anywhere;min-width:160px}.arc-table td.num{text-align:right}.arc-table tr.arc-dir td.arc-name{color:var(--artifact-text-secondary)}.arc-bad{color:#b45309}.arc-act .btn{padding:2px 8px;font-size:11px;margin-right:4px}.preview-nestbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.file-select{width:16px;height:16px;accent-color:var(--artifact-primary-brand);cursor:pointer}.file-select:disabled{cursor:not-allowed;opacity:.45}.file-select-cell{width:34px;text-align:center}
+.file-preview-panel{margin-top:14px}.preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.preview-title{display:flex;align-items:center;gap:10px}.preview-actions{display:flex;gap:8px;flex-wrap:wrap}.preview-meta{margin:10px 0;color:var(--artifact-text-secondary);font:12px/1.5 "SF Mono",Consolas,monospace;overflow-wrap:anywhere}.preview-stage{min-height:150px;max-height:560px;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:7px;background:var(--artifact-well);display:grid;place-items:center;padding:14px}.preview-placeholder{color:var(--artifact-text-secondary);text-align:center;max-width:560px}.preview-image{display:block;max-width:100%;max-height:520px;object-fit:contain}.file-preview-text{width:100%;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--artifact-text-primary);font:12px/1.55 "SF Mono",Consolas,monospace}
+.file-preview-text.dos{white-space:pre;overflow-wrap:normal;word-break:normal;tab-size:8;font:13px/1.15 "Cascadia Mono","Cascadia Code",Consolas,"DejaVu Sans Mono","Lucida Console","Courier New",monospace;font-variant-ligatures:none;font-kerning:none;letter-spacing:0}
+.file-preview-text.dos-look{background:#000;color:#aaa;padding:10px;border-radius:5px;width:max-content;min-width:100%;box-sizing:border-box}
+.enc-box{display:inline-flex;align-items:center;gap:10px;font-size:12px;color:var(--artifact-text-secondary)}.enc-box select{font:inherit;padding:3px 6px;border-radius:5px}.enc-box label{display:inline-flex;align-items:center;gap:5px}.enc-box.hidden{display:none}.preview-note{margin:9px 0 0;color:var(--artifact-text-secondary);font-size:12px}.preview-hidden{display:none!important}.preview-pdf{display:block;width:100%;height:500px;border:0;background:#fff;border-radius:4px}.preview-archive{width:100%;align-self:start;justify-self:stretch}.arc-sum{margin:0 0 8px;color:var(--artifact-text-secondary);font-size:12px;overflow-wrap:anywhere}.arc-wrap{overflow:auto;max-height:430px}.arc-table{width:100%;border-collapse:collapse;font:12px/1.4 "SF Mono",Consolas,monospace}.arc-table th,.arc-table td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--artifact-border-light);white-space:nowrap}.arc-table th{position:sticky;top:0;background:var(--artifact-well);color:var(--artifact-text-secondary);font-weight:600}.arc-table td.arc-name{white-space:normal;overflow-wrap:anywhere;min-width:160px}.arc-table td.num{text-align:right}.arc-table tr.arc-dir td.arc-name{color:var(--artifact-text-secondary)}.arc-bad{color:#b45309}.arc-act .btn{padding:2px 8px;font-size:11px;margin-right:4px}.preview-nestbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.file-select{width:16px;height:16px;accent-color:var(--artifact-primary-brand);cursor:pointer}.file-select:disabled{cursor:not-allowed;opacity:.45}.file-select-cell{width:34px;text-align:center}
 @media(max-width:760px){.preview-head{align-items:flex-start}.preview-stage{min-height:120px}.preview-actions{width:100%}.preview-actions .btn{flex:1}}
 
 /* Tab Navigation Styles */
@@ -506,7 +509,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
   <main>
     <section class="hero" data-glean-id="hero">
       <div><div class="eyebrow">RAW DISK IMAGE / FLOPPY EXPLORER</div><h1>See what’s on the disk.</h1><p>Open a floppy image to inspect its boot record, allocation table, directory and raw sectors — visually, without mounting it.</p></div>
-      <div class="actions"><button class="btn primary" id="pickBtn" type="button">Open disk image</button><button class="btn" id="pickFolderBtn" type="button">Open folder</button><input id="folderInput" class="hidden" type="file" webkitdirectory directory multiple><input id="fileInput" class="hidden" type="file" accept=".img,.ima,.imz,.dsk,.bin,.d64,.d71,.d81,.adf,.atr,.xfd,.st,.msa,.ddi,.po,.do,.2mg,.2img,.hdv,.trd,.ssd,.dsd,.msx,.mdi,.woz,.a2r,.nib,.g64,.dms,.ipf,.hfe,.scp,.raw,.imd,.td0,.fdi,.mzf,.mzt,.fd,.dvz,.dc42,.dc,.image,application/octet-stream" multiple></div>
+      <div class="actions"><button class="btn primary" id="pickBtn" type="button">Open disk image</button><button class="btn" id="pickFolderBtn" type="button">Open folder</button><input id="folderInput" class="hidden" type="file" webkitdirectory directory multiple><input id="fileInput" class="hidden" type="file" accept=".img,.ima,.imz,.dsk,.bin,.d64,.d71,.d81,.adf,.atr,.xfd,.st,.msa,.po,.do,.2mg,.2img,.hdv,.trd,.ssd,.dsd,.msx,.mdi,.woz,.a2r,.nib,.g64,.dms,.ipf,.hfe,.scp,.raw,.imd,.dmk,.td0,.fdi,.fd,.ddi,.dvz,.dc42,.dc,.image,.iso,application/octet-stream" multiple></div>
     </section>
     <div class="loadbox" id="dropzone" data-glean-id="load-source">
       <div class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg></div>
@@ -518,10 +521,11 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
           <dl class="fmt-grid">
             <div><dt>PC &amp; generic</dt><dd>FAT12/16/32 (PC, Atari ST, MSX-DOS), TR-DOS</dd></div>
             <div><dt>Apple</dt><dd>Macintosh MFS/HFS (raw or Disk Copy 4.2 .dc42 images), Apple II DOS 3.3 / ProDOS, Apple Lisa PREBOOT</dd></div>
+            <div><dt>Intel</dt><dd>iRMX 86 named-file volumes (raw images, or IMD / DMK dumps whose first track is single-density FM and the rest MFM)</dd></div>
             <div><dt>Unix</dt><dd>SunOS Bar/Tar, NeXT UFS1, SCO UNIX System V (S5)</dd></div>
             <div><dt>Commodore, Atari, Amiga, Acorn</dt><dd>D64/D71/D81, Atari 8-bit DOS 2, Amiga OFS/FFS, BBC DFS</dd></div>
         <div><dt>DEC, Sharp, Amstrad &amp; VTech</dt><dd>DEC Files-11 ODS-1 (RSX-11), Sharp MZ Disk BASIC, Sharp MZ-800 Personal CP/M-80 (320 KB and 400 KB variants), Sharp MZF/MZT tape files, Amstrad CPC / Extended CPC DSK, VTech Laser 200/210/310 &amp; Dick Smith VZ200/VZ300 DOS (<code>.dsk</code> / <code>.dvz</code> emulator images)</dd></div>
-            <div><dt>Flux &amp; bitstream</dt><dd>SCP, KryoFlux .raw, HFE, WOZ, NIB, G64, IMD — including Macintosh 400K/800K GCR — decoded to sectors with a copy-protection and read-error scan (time-reversed flux from flipped disks, e.g. Apple II side B via <code>gw read --reverse</code>, is detected automatically)</dd></div>
+            <div><dt>Flux &amp; bitstream</dt><dd>SCP, KryoFlux .raw, HFE, WOZ, NIB, G64, IMD, DMK — including Macintosh 400K/800K GCR — decoded to sectors with a copy-protection and read-error scan (time-reversed flux from flipped disks, e.g. Apple II side B via <code>gw read --reverse</code>, is detected automatically)</dd></div>
           </dl>
         </details>
       </div>
@@ -727,6 +731,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
               </div>
               <div class="preview-actions">
                 <!-- Dual Text/Hex Mode Switch -->
+                <span class="enc-box hidden" id="previewEncBox"><label>Encoding <select id="previewEnc" title="Character set used to decode text and the hex ASCII column"><option value="auto">Auto-detect</option><option value="utf8">UTF-8</option><option value="cp437">CP437 (DOS / ASCII art)</option><option value="win1252">Windows-1252</option><option value="macroman">Mac OS Roman</option><option value="sjis">Shift-JIS</option><option value="euckr">EUC-KR</option></select></label><label id="previewDosWrap"><input type="checkbox" id="previewDos"> DOS look</label></span>
                 <div class="preview-mode-toggle hidden" id="previewModeToggle">
                   <button type="button" class="active" data-preview-mode="formatted">Formatted / Text</button>
                   <button type="button" data-preview-mode="hex">Hex Dump</button>
@@ -781,7 +786,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
       </div>
 
     </div>
-    <div class="footer" data-glean-id="footer">FloppoScope parses raw sector images in your browser. It does not modify the image. FAT (including Atari ST and MSX-DOS disks), SunOS Bar/Tar archives, NeXT UFS1, SCO UNIX System V (S5), classic Macintosh MFS/HFS, Apple Lisa PREBOOT boot-file volumes, Commodore CBM DOS, Atari DOS 2, AmigaDOS, Apple DOS 3.3/ProDOS, TR-DOS, Acorn DFS, DEC Files-11 ODS-1 (RSX-11), Sharp MZ Disk BASIC, Sharp MZ-800 Personal CP/M-80, Sharp MZF/MZT tape files and VTech Laser/VZ200 DOS are inspected read-only. MSA, ATR, XFD, 2IMG, WinImage IMZ (zip-compressed IMA) and Apple Disk Copy 4.2 (.dc42 / .image) wrappers are unwrapped automatically (for Disk Copy 4.2 the header's data and tag checksums, format bytes, tag size and any trailing bytes are checked against the image). SCP, KryoFlux, HFE, WOZ (5.25-inch), NIB, G64, IMD and Teledisk TD0 images are decoded to sectors when a supported sector format is found; IPF, DMS and FDI are recognised but not decoded. Amstrad CPC / Extended CPC DSK containers are unwrapped to a flat sector image first (as used for Sharp MZ disks). VZ200 .dsk / .dvz disk-drive images (98,560 to 99,185 bytes, early and corrected layouts) are rebuilt into a flat 40 × 16 × 128-byte image by their sector sync marks, and text-mode damage (CR LF expansion, or every 0x0D byte deleted) is repaired where the checksums allow; sectors whose lost 0x0D bytes cannot be placed are flagged. Macintosh 400K/800K GCR track zones and 1.44MB HD MFM geometry are shown when a supported volume is detected.</div>
+    <div class="footer" data-glean-id="footer">FloppoScope parses raw sector images in your browser. It does not modify the image. FAT (including Atari ST and MSX-DOS disks), SunOS Bar/Tar archives, NeXT UFS1, SCO UNIX System V (S5), classic Macintosh MFS/HFS, Apple Lisa PREBOOT boot-file volumes, Commodore CBM DOS, Atari DOS 2, AmigaDOS, Apple DOS 3.3/ProDOS, TR-DOS, Acorn DFS, DEC Files-11 ODS-1 (RSX-11), Sharp MZ Disk BASIC, Sharp MZ-800 Personal CP/M-80, Sharp MZF/MZT tape files, VTech Laser/VZ200 DOS and Intel iRMX 86 are inspected read-only. MSA, ATR, XFD, 2IMG, WinImage IMZ (zip-compressed IMA) and Apple Disk Copy 4.2 (.dc42 / .image) wrappers are unwrapped automatically (for Disk Copy 4.2 the header's data and tag checksums, format bytes, tag size and any trailing bytes are checked against the image). SCP, KryoFlux, HFE, WOZ (5.25-inch), NIB, G64, IMD, DMK and Teledisk TD0 images are decoded to sectors when a supported sector format is found; IPF, DMS and FDI are recognised but not decoded. Amstrad CPC / Extended CPC DSK containers are unwrapped to a flat sector image first (as used for Sharp MZ disks). VZ200 .dsk / .dvz disk-drive images (98,560 to 99,185 bytes, early and corrected layouts) are rebuilt into a flat 40 × 16 × 128-byte image by their sector sync marks, and text-mode damage (CR LF expansion, or every 0x0D byte deleted) is repaired where the checksums allow; sectors whose lost 0x0D bytes cannot be placed are flagged. Macintosh 400K/800K GCR track zones and 1.44MB HD MFM geometry are shown when a supported volume is detected.</div>
   </main>
 </div>
 <div class="rep-overlay hidden" id="repOverlay" role="dialog" aria-modal="true" aria-label="Analysis report">
@@ -855,7 +860,7 @@ function makeGeo(o){
   const map=[];let start=0,maxSpt=0,cyl=0,heads=0;
   for(const t of o.order){map.push({cylinder:t.cylinder,head:t.head,start,sectors:t.sectors});start+=t.sectors;maxSpt=Math.max(maxSpt,t.sectors);cyl=Math.max(cyl,t.cylinder+1);heads=Math.max(heads,t.head+1)}
   const secSet=new Set(map.map(t=>t.sectors));
-  return {label:o.label,cylinders:cyl,heads,spt:maxSpt,trackMap:map,variable:secSet.size>1,total:start,badge:o.badge||o.label,facts:o.facts||[],note:o.note||'',hub:o.hub||'CYL / SECTOR',locFmt:o.locFmt||null};
+  return {label:o.label,cylinders:cyl,heads,spt:maxSpt,trackMap:map,variable:secSet.size>1,total:start,badge:o.badge||o.label,facts:o.facts||[],note:o.note||'',hub:o.hub||'CYL / SECTOR',locFmt:o.locFmt||null,sptText:o.sptText||'',sizeText:o.sizeText||''};
 }
 function uniformOrder(cyls,heads,spt,headMajor){
   const out=[];
@@ -3914,6 +3919,140 @@ function decodeLinuxBoot(bytes){
     alloc:{free:Math.max(0,total-kLast-1),used:kLast+1,reserved:0,bad:0},allocNote:'No filesystem: sectors after the kernel are unused format filler.',
     fileEntries:entries,idLabel:'Part',kindLabel:'Kind'});
 }
+/* ---------- Intel iRMX 86 named-file volumes (iRMX-86 floppy / hard-disk images) ---------- */
+/* Volume layout (byte offsets, little-endian): ISO 'VOL1' label at 768; iRMX volume information at 384 (name, file driver, block size, volume size,
+   fnode count, fnode start, fnode size, root fnode). Fnodes (file descriptors) form the fnode file; each holds up to 8 {blocks:2, first block:3} extents
+   (a "long" file points to indirect extent lists instead). Directories are files of 16-byte {fnode:2, name:14} records. Time stamps count seconds since 1978-01-01.
+   The volume is addressed as one linear run of bytes. Floppies recorded with a single-density first track (128 B sectors) and 512 B sectors elsewhere
+   are therefore linearised track by track, with no padding of the short track (done by the IMD / DMK reader, which passes the track sizes as hint.irmxTracks). */
+function irmxVolInfo(b){
+  if(!b||b.length<1024||b[768]!==0x56||b[769]!==0x4f||b[770]!==0x4c)return null;
+  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  const bs=dv.getUint16(396,true),vs=dv.getUint32(398,true),nf=dv.getUint16(402,true),fs=dv.getUint32(404,true),fz=dv.getUint16(408,true),root=dv.getUint16(410,true);
+  if(bs<128||bs>16384||(bs&(bs-1)))return null;
+  if(fz<87||fz>1024||!nf||root>=nf||fs+nf*fz>b.length)return null;
+  if(vs<bs*4||vs>b.length+bs)return null;
+  const rf=fs+root*fz;
+  if(!(dv.getUint16(rf,true)&1)||b[rf+2]!==6)return null;
+  let nm='';for(let i=0;i<10;i++){const c=b[384+i];if(!c)break;nm+=c>=32&&c<127?String.fromCharCode(c):'?'}
+  return {dv,bs,vs,nf,fs,fz,root,name:nm.trim(),driver:b[395]};
+}
+function decodeIrmx(bytes,hint){
+  const v=irmxVolInfo(bytes);if(!v)return null;
+  const {dv,bs,vs,nf,fs,fz,root}=v,len=bytes.length;
+  const u32=o=>dv.getUint32(o,true),u16=o=>dv.getUint16(o,true);
+  const typeNames={0:'Fnode file',1:'Free-space map',2:'Free-fnode map',3:'Space accounting',4:'Bad-block file',6:'Directory',8:'Data',9:'Volume label / boot'};
+  const fnodes=new Map();
+  const ind=(n,a)=>{
+    for(const base of [a*bs,a]){
+      if(base<0||base+n*4>len)continue;
+      const out=[];let ok=true;
+      for(let j=0;j<n;j++){const o=base+j*4,cnt=bytes[o],ad=bytes[o+1]|(bytes[o+2]<<8)|(bytes[o+3]<<16);if(!cnt||(ad+cnt)*bs>len){ok=false;break}out.push([cnt,ad])}
+      if(ok&&out.length)return out;
+    }
+    return [];
+  };
+  for(let i=0;i<nf;i++){
+    const o=fs+i*fz,fl=u16(o);
+    if(!(fl&1)||(fl&0x40))continue;
+    const ptrs=[];
+    for(let j=0;j<8;j++){const p=o+26+j*5,n=u16(p);if(!n)continue;ptrs.push([n,bytes[p+2]|(bytes[p+3]<<8)|(bytes[p+4]<<16)])}
+    let ext=ptrs;
+    if(fl&2){ext=[];for(const [n,a] of ptrs)for(const e of ind(n,a))ext.push(e)}
+    fnodes.set(i,{id:i,flags:fl,type:bytes[o+2],gran:bytes[o+3],owner:u16(o+4),ctime:u32(o+6),atime:u32(o+10),mtime:u32(o+14),size:u32(o+18),blocks:u32(o+22),alloc:u32(o+66),ext,parent:u16(o+85)});
+  }
+  const rootNode=fnodes.get(root);
+  if(!rootNode||rootNode.type!==6)return null;
+  const segsOf=fn=>{const s=[];for(const [n,a] of fn.ext)s.push({off:a*bs,len:n*bs});return s};
+  const secPerBlk=Math.max(1,bs/512),total=Math.floor(len/512);
+  const chainOf=fn=>{const c=[];for(const [n,a] of fn.ext){const l0=Math.floor(a*bs/512),l1=Math.floor(((a+n)*bs-1)/512);for(let l=l0;l<=l1&&c.length<200000;l++)if(!c.length||c[c.length-1]!==l)c.push(l)}return c.filter(x=>x<total)};
+  const dateOf=s=>{if(!s)return '';const dt=new Date(Date.UTC(1978,0,1)+s*1000);return isNaN(dt)?'':dateStr(dt.getUTCFullYear(),dt.getUTCMonth()+1,dt.getUTCDate(),dt.getUTCHours(),dt.getUTCMinutes())};
+  const cap=fn=>{let n=0;for(const [c] of fn.ext)n+=c;return n*bs};
+  const readAll=fn=>{const sz=Math.min(fn.size,cap(fn));return segReader(bytes,segsOf(fn),sz)(sz)};
+  const entries=[],seen=new Set(),dirLbas=new Set(),claimed=new Set();
+  const nameOf=raw=>{let s='';for(let i=0;i<raw.length;i++){const c=raw[i];if(!c)break;s+=c>=32&&c<127?String.fromCharCode(c):'?'}return segName(s.trim())};
+  let nFiles=0,nDirs=0,issues=0;
+  const walk=(fn,path,depth)=>{
+    if(depth>24||seen.has(fn.id))return;
+    seen.add(fn.id);
+    let data;try{data=readAll(fn)}catch(_){issues++;return}
+    for(const l of chainOf(fn))dirLbas.add(l);
+    for(let o=0;o+16<=data.length;o+=16){
+      const id=data[o]|(data[o+1]<<8),raw=data.subarray(o+2,o+16);
+      if(raw.every(c=>c===0x40))continue;
+      const child=fnodes.get(id);
+      if(!child||(child.type!==6&&child.type!==8))continue;
+      const nm=nameOf(raw);if(!nm)continue;
+      const p=path+'/'+nm,isDir=child.type===6,chain=chainOf(child);
+      if(isDir){
+        entries.push({name:nm,path:p.slice(1),size:0,directory:true,cluster:chain.length?chain[0]:0,chain,modified:dateOf(child.mtime),kind:'fnode '+id});nDirs++;
+        walk(child,p,depth+1);
+      }else{
+        const sz=Math.min(child.size,cap(child));
+        for(const l of chain)claimed.add(l);
+        entries.push({name:nm,path:p.slice(1),size:sz,directory:false,cluster:chain.length?chain[0]:0,chain,modified:dateOf(child.mtime),kind:'fnode '+id,
+          reader:segReader(bytes,segsOf(child),sz),exportName:nm,note:child.size>cap(child)?'Recorded size exceeds the allocated blocks; clipped.':''});nFiles++;
+      }
+    }
+  };
+  walk(rootNode,'',0);
+  /* free-space map (fnode of type 1): one bit per volume block, 1 = free, low bit first */
+  const nBlk=Math.floor(vs/bs);let free=null,mapLbas=new Set(),sysLbas=new Set(),bootLbas=new Set(),fnodeLbas=new Set();
+  for(const f of fnodes.values()){
+    const ch=chainOf(f);
+    if(f.type===1){for(const l of ch)mapLbas.add(l);try{const m=readAll(f);if(m.length*8>=nBlk){let c=0;for(let i=0;i<nBlk;i++)if((m[i>>3]>>(i&7))&1)c++;free=c}}catch(_){}}
+    else if(f.type===0){for(const l of ch)fnodeLbas.add(l)}
+    else if(f.type===9){for(const l of ch)bootLbas.add(l)}
+    else if(f.type===2||f.type===3||f.type===4){for(const l of ch)sysLbas.add(l)}
+  }
+  const usedBlk=free===null?null:nBlk-free;
+  /* geometry: per-track byte counts from the container, else uniform 512 B sectors */
+  let order=[],trkTxt='',physSpt='',physSize='';
+  const tr=hint&&hint.irmxTracks;
+  if(tr&&tr.length){
+    let cum=0,prev=0,sum=0;
+    for(const t of tr){cum+=t.bytes;const s=Math.round(cum/512)-prev;prev+=s;if(s>0){order.push({cylinder:t.cylinder,head:t.head,sectors:s});sum+=s}}
+    if(sum!==total&&order.length){order[order.length-1].sectors+=total-sum;if(order[order.length-1].sectors<1)order=[]}
+    const sig=new Map();for(const t of tr){const k=t.desc||'';sig.set(k,(sig.get(k)||0)+1)}
+    trkTxt=[...sig].filter(([k])=>k).map(([k,n])=>n+' × '+k).join(' · ');
+    {const pz=[];for(const [k] of sig){const m=/^(FM|MFM) (\d+) × (\d+) B$/.exec(k||'');if(m)pz.push({enc:m[1],n:+m[2],sz:+m[3]})}
+     if(pz.length){const dist=a=>[...new Set(a)];
+      physSpt=dist(pz.map(x=>x.n)).length===1?String(pz[0].n):pz.map(x=>x.n+' ('+x.enc+')').join(' / ');
+      physSize=dist(pz.map(x=>x.sz)).length===1&&dist(pz.map(x=>x.enc)).length===1?pz[0].sz+' B ('+pz[0].enc+')':pz.map(x=>x.sz+' B ('+x.enc+')').join(' / ')}}
+  }
+  let geoGuess='';
+  if(!order.length){
+    /* A raw sector image carries no track layout. Use the standard floppy layout for its size (512 B sectors); the ISO label's side byte ('1' = single sided) overrides the head count. Unknown sizes keep the old 8-sector placeholder. */
+    const STD={2880:[2,18,'1.44 MB'],2400:[2,15,'1.2 MB'],1440:[2,9,'720 KB'],720:[2,9,'360 KB'],5760:[2,36,'2.88 MB'],640:[2,8,'320 KB'],360:[1,9,'180 KB'],320:[1,8,'160 KB'],3360:[2,21,'1.68 MB'],1600:[2,10,'800 KB'],3200:[2,20,'1.6 MB']};
+    const sd=STD[total];let spt=8,nh=2;
+    if(sd){nh=sd[0];spt=sd[1];if(bytes.length>839&&bytes[839]===0x31&&nh===2&&total<=720)nh=1;geoGuess=sd[2]+' floppy: '+nh+' head'+(nh===1?'':'s')+' × '+spt+' sectors per track (from the image size)'}
+    let c=0,h=0,left=total;
+    while(left>0){const s=Math.min(spt,left);order.push({cylinder:c,head:h,sectors:s});left-=s;if(++h>=nh){h=0;c++}}
+  }
+  const geo=makeGeo({order,label:'iRMX 86 · '+(v.name||'volume'),badge:'iRMX 86',hub:'CYL / SECTOR',sptText:physSpt,sizeText:physSize,
+    facts:[['Format','Intel iRMX 86 named-file volume'],['Volume',v.name||'—'],['Block size',bs+' B'],['Tracks',String(order.length)]].concat(trkTxt?[['Track formats',trkTxt]]:[]).concat(geoGuess?[['Track layout',geoGuess]]:[]),
+    note:'iRMX 86 addresses the volume as one linear byte run, track by track. Sector numbers here count 512-byte units of that run; a single-density first track of 128-byte sectors therefore occupies fewer units than the other tracks.'});
+  const regions=regionsFrom(total,[
+    {name:'Volume label / boot area',kind:'boot',lbas:bootLbas.size?bootLbas:new Set(Array.from({length:Math.min(total,Math.ceil(3072/512))},(_,i)=>i))},
+    {name:'Fnode file',kind:'root',lbas:fnodeLbas},
+    {name:'Free-space map',kind:'fat',lbas:mapLbas},
+    {name:'Free-fnode map / accounting / bad blocks',kind:'fat',lbas:sysLbas},
+    {name:'Directories',kind:'root',lbas:dirLbas}],'File data');
+  /* ISO 'VOL1' label */
+  const asc=(o,n)=>{let s='';for(let i=0;i<n;i++){const c=bytes[o+i];s+=c>=32&&c<127?String.fromCharCode(c):' '}return s.trim()};
+  const isoName=asc(772,6),isoStruct=asc(778,1),isoSide=asc(839,1),isoInter=asc(844,2),isoVer=asc(847,1);
+  const freeT=free===null?'—':fmtN(free)+' / '+fmtN(nBlk);
+  const boot=[['0x180','Volume name',v.name||'(blank)'],['0x18B','File driver',v.driver+(v.driver===4?' (named files)':'')],['0x18C','Block size',bs+' bytes'],['0x18E','Volume size',fmtN(vs)+' bytes · '+fmtN(nBlk)+' blocks'],
+    ['0x192','Fnodes',fmtN(nf)+' × '+fz+' bytes at offset '+fmtN(fs)],['0x19A','Root fnode',String(root)],
+    ['0x300','ISO 8211 label','VOL1'+(isoName?' · name "'+isoName+'"':'')+(isoStruct?' · structure '+isoStruct:'')+(isoInter?' · interleave '+isoInter:'')+(isoVer?' · version '+isoVer:'')],
+    ['—','Free / total blocks',freeT],['—','Files / directories',fmtN(nFiles)+' / '+fmtN(nDirs)]];
+  if(trkTxt)boot.push(['—','Track formats',trkTxt]);
+  if(issues)boot.push(['—','Directory problems',fmtN(issues)+' directory(ies) could not be read']);
+  return baseDisk({fsType:'IRMX86',formatLabel:'Intel iRMX 86 · '+fmtN(vs/1024)+' KB · read-only',name:v.name||'iRMX 86 volume',volLabel:v.name,bps:512,total,actualSectors:total,usable:total,spt:geo.spt,heads:geo.heads,geo,regions,hasDates:true,
+    boot,bootFacts:[['Filesystem','Intel iRMX 86 (named files)'],['Volume',v.name||'(blank)'],['Block size',bs+' B'],['Free blocks',freeT]],bootLabel:'Volume information (offset 384)',bootNote:'iRMX 86 volumes carry the ISO VOL1 label at byte 768 and the iRMX volume information at byte 384.',
+    alloc:free===null?{free:0,used:0,reserved:0,bad:0}:{free:Math.round(free*bs/512),used:Math.round(usedBlk*bs/512),reserved:0,bad:0},allocNote:free===null?'The free-space map could not be read.':'Allocation comes from the free-space map file (fnode of type 1); counts are converted to 512-byte sectors.',
+    fileEntries:entries,idLabel:'First sector',kindLabel:'Fnode',lbaLabel:l=>'volume sector '+l});
+}
 function detect(bytes,name,hint){
   hint=hint||{};
   try{const gr=decodeGenRad(bytes);if(gr)return gr}catch(_){}
@@ -3924,7 +4063,7 @@ function detect(bytes,name,hint){
       regions:[{name:'Image',start:0,sectors:total,kind:'data'}],boot:[['—','Recognised format',sn.label],['—','Note',sn.msg]],
       bootFacts:[['Recognised format',sn.label],['Status','Not decoded'],['Note',sn.msg]],bootLabel:'Image start',bootNote:sn.msg});
   }
-  const tries=[()=>decodeLinuxBoot(bytes),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
+  const tries=[()=>decodeLinuxBoot(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
   for(const t of tries){
     let r=null;
     try{r=t()}catch(err){r=null}
@@ -3932,7 +4071,7 @@ function detect(bytes,name,hint){
   }
   return null;
 }
-return {unwrap,detect,fatPlatform,previewText,makeGeo,vzStdDskFor,version:'1.0'};
+return {unwrap,detect,irmxProbe:irmxVolInfo,fatPlatform,previewText,makeGeo,vzStdDskFor,version:'1.0'};
 })();
 
 </script>
@@ -5491,13 +5630,121 @@ function dumpAnoms(src,res){
   }
   return anoms;
 }
+/* ---------- DMK (David Keil, TRS-80 emulators) ---------- */
+/* 16-byte header: [0] write-protect, [1] track count, [2..3] bytes per track (incl. 128-byte IDAM table), [4] flags (bit 4 single-sided, bit 6 single-density only,
+   bit 7 density ignored), [12..15] 0x12345678 for real-drive images. Each track starts with 64 little-endian IDAM pointers (offset from the track start; bit 15 = MFM),
+   then the raw track bytes. FM bytes are stored twice unless the density flag says otherwise. */
+const DMKCRC=(()=>{const t=new Uint16Array(256);for(let i=0;i<256;i++){let c=i<<8;for(let k=0;k<8;k++)c=(c&0x8000)?((c<<1)^0x1021)&0xffff:(c<<1)&0xffff;t[i]=c}return t})();
+function dmkCrc(c,arr,n){for(let i=0;i<n;i++)c=((c<<8)&0xffff)^DMKCRC[((c>>8)^arr[i])&255];return c}
+function dmkHeaderOk(b,name){
+  if(b.length<16+128||(b[0]!==0&&b[0]!==0xff))return null;
+  const ntr=b[1],tl=b[2]|(b[3]<<8),fl=b[4];
+  if(ntr<1||ntr>120||tl<0x80+0x40||tl>0x2940)return null;
+  for(let i=5;i<12;i++)if(b[i])return null;
+  const sides=(fl&0x10)?1:2;
+  const exact=b.length===16+ntr*sides*tl;
+  const named=ext(name)==='dmk';
+  if(!exact&&!named)return null;
+  if(named&&b.length<16+tl)return null;
+  /* first non-empty IDAM pointer must fall inside the track */
+  const p0=b[16]|(b[17]<<8);
+  if(p0&&((p0&0x3fff)<0x80||(p0&0x3fff)>=tl))return null;
+  return {ntr,tl,fl,sides};
+}
+function parseDMK(b,name){
+  const h=dmkHeaderOk(b,name);
+  if(!h)return null;
+  const {ntr,tl,fl,sides}=h,forceSD=!!(fl&0x40),ign=!!(fl&0x80);
+  const entries=[];let tracks=0,idams=0,nFM=0,nMFM=0,badId=0,noData=0;
+  for(let t=0;t<ntr*sides;t++){
+    const base=16+t*tl;if(base+tl>b.length)break;
+    const cyl=sides===2?t>>1:t,head=sides===2?t&1:0;let any=false;
+    for(let i=0;i<64;i++){
+      const ptr=b[base+2*i]|(b[base+2*i+1]<<8);
+      if(!ptr)break;
+      const off=ptr&0x3fff;if(off<0x80||off>=tl)continue;
+      const mfm=!forceSD&&!!(ptr&0x8000),st=(!mfm&&!ign)?2:1;
+      const at=k=>{const p=off+k*st;return p<tl?b[base+p]:0};
+      if(at(0)!==0xfe)continue;
+      const id=[0xfe,at(1),at(2),at(3),at(4)],n=at(4);
+      if(n>6)continue;
+      let c=dmkCrc(mfm?0xcdb4:0xffff,id,5);
+      const idOk=c===((at(5)<<8)|at(6));
+      idams++;if(!idOk)badId++;
+      const size=128<<n;
+      let k=7,mark=-1;
+      for(;k<7+(mfm?44:31);k++){const v=at(k);if(v>=0xf8&&v<=0xfb){mark=v;break}}
+      if(mark<0){noData++;continue}
+      const d0=off+(k+1)*st;
+      if(d0+size*st>tl){noData++;continue}
+      const data=new Uint8Array(size);for(let q=0;q<size;q++)data[q]=b[base+d0+q*st];
+      let dc=dmkCrc(mfm?0xcdb4:0xffff,[mark],1);dc=dmkCrc(dc,data,size);
+      const sp=d0+size*st,stored=(sp+st<tl)?((b[base+sp]<<8)|b[base+sp+st]):-1;
+      const ok=idOk&&dc===stored;
+      entries.push({cyl,head,c:at(1),r:at(3),n,data,ok,fm:!mfm,deleted:mark!==0xfb});
+      any=true;if(mfm)nMFM++;else nFM++;
+    }
+    if(any)tracks++;
+  }
+  return {imd:true,tag:'DMK',trackLen:tl,entries,container:'DMK → sector image',label:'DMK disk image',
+    noData,detail:ntr+' track'+(ntr===1?'':'s')+' × '+sides+' side'+(sides===1?'':'s')+' · '+tl+' B per track · '+(nFM&&nMFM?'FM + MFM':nFM?'FM':'MFM')+' · '+entries.length+' sectors'+(noData?' · '+noData+' without data':'')};
+}
+/* iRMX 86 volumes are addressed linearly, track by track (cylinder, then side), each track in sector-ID order, with whatever sector size each track uses.
+   Re-assemble the dump that way and keep it only if it carries an iRMX volume label (the generic IBM assembly would force one sector size on every track). */
+function irmxLinearize(entries,src){
+  try{
+    if(!entries.length||typeof RetroDisk==='undefined'||!RetroDisk.irmxProbe)return null;
+    const tr=new Map();let maxC=0,maxH=0;
+    for(const e of entries){
+      if(e.head>1||!e.data||!e.data.length)continue;
+      const k=e.cyl*2+e.head;let t=tr.get(k);if(!t){t={m:new Map(),phys:[],fm:!!(e.fm||e.fmTrack)};tr.set(k,t)}
+      const o=t.m.get(e.r);if(!o||(!o.ok&&e.ok))t.m.set(e.r,e);if(!o)t.phys.push(e);else if(!o.ok&&e.ok)t.phys[t.phys.indexOf(o)]=e;
+      maxC=Math.max(maxC,e.cyl);maxH=Math.max(maxH,e.head);
+    }
+    if(tr.size<2||(maxC+1)*(maxH+1)>400)return null;
+    const parts=[],bad=[],tracks=[],layouts=[],sigs=new Map();let off=0,good=0,badN=0,gaps=0,lastBytes=[4096,4096];
+    for(let c=0;c<=maxC;c++)for(let h=0;h<=maxH;h++){
+      const t=tr.get(c*2+h);let bytes=0,desc='',lay=null;
+      if(!t){const n=lastBytes[h]||4096;parts.push(new Uint8Array(n));bad.push([off,n]);off+=n;bytes=n;gaps++;desc='missing track'}
+      else{
+        const ids=[...t.m.keys()].sort((a,b)=>a-b),sz0=t.m.get(ids[0]).data.length,offOf=new Map();
+        for(let r=ids[0];r<=ids[ids.length-1];r++){
+          const e=t.m.get(r);if(e)offOf.set(r,off);
+          if(!e){parts.push(new Uint8Array(sz0));bad.push([off,sz0]);off+=sz0;bytes+=sz0;badN++;continue}
+          parts.push(e.data);if(!e.ok){bad.push([off,e.data.length]);badN++}else good++;off+=e.data.length;bytes+=e.data.length;
+        }
+        desc=(t.fm?'FM':'MFM')+' '+ids.length+' × '+sz0+' B';lastBytes[h]=bytes;
+        lay={cyl:c,head:h,fm:t.fm,gap:0,sectors:t.phys.filter(e=>t.m.get(e.r)===e).map(e=>({name:'sector '+e.r+' (C'+e.cyl+' H'+e.head+' N'+e.n+', '+e.data.length+' B · '+(t.fm?'FM':'MFM')+')',c:e.c,h:e.head,r:e.r,n:e.n,size:e.data.length,off:offOf.get(e.r),len:e.data.length,st1:e.ok?0:0x20,st2:0,copies:1}))};
+      }
+      tracks.push({cylinder:c,head:h,bytes,desc});if(lay)layouts.push(lay);sigs.set(desc,(sigs.get(desc)||0)+1);
+      if(off>64*1048576)return null;
+    }
+    const img=new Uint8Array(Math.ceil(off/512)*512);let p=0;for(const a of parts){img.set(a,p);p+=a.length}
+    const vol=RetroDisk.irmxProbe(img);if(!vol)return null;
+    const badSet=new Set();for(const [o,n] of bad)for(let l=Math.floor(o/512);l<=Math.floor((o+n-1)/512);l++)badSet.add(l);
+    const spt=Math.max(...tracks.map(t=>Math.ceil(t.bytes/512)));
+    {/* track capacity in MFM-byte units: DMK states it (track length minus the 128-byte pointer table); otherwise take the smallest standard rate that holds the fullest track */
+      let need=0;for(const l of layouts){let f=146;for(const q of l.sectors)f+=62+q.size*(l.fm?2:1);need=Math.max(need,f)}
+      let cap=src.trackLen?src.trackLen-128:0;
+      if(!cap||cap<need)cap=[6250,10416,12500].find(x=>x>=need*1.02)||Math.ceil(need*1.05);
+      for(const l of layouts)l.cap=cap}
+    const sigTxt=[...sigs].map(([k,n])=>n+' track'+(n===1?'':'s')+' '+k).join(' · ');
+    const report=[['—','Source',src.label+' · '+src.detail],
+      ['—','Track encoding',sigTxt],
+      ['—','Decoded geometry',(maxC+1)+' cylinders × '+(maxH+1)+' side(s); '+fmtN(off)+' bytes, assembled linearly in track order with each track keeping its own sector size (iRMX 86 volume "'+vol.name+'", '+vol.bs+'-byte blocks)'],
+      ['—','Sector recovery',fmtN(good)+' good · '+fmtN(badN)+' with errors · 0 unreadable/missing of '+fmtN(good+badN)+' ('+tr.size+' tracks read)']];
+    if(gaps)report.push(['—','Missing tracks',gaps+' track(s) absent from the file; zero-filled and marked bad']);
+    for(const r of anomalyRows(imdAnoms(src)))report.push(r);
+    return {img,badLbas:[...badSet].sort((a,b)=>a-b),tracks,layouts,report,geo:{cyls:maxC+1,heads:maxH+1,spt,size:512,base:1,step:1}};
+  }catch(_){return null}
+}
 function parseIMD(b){
   if(b.length<32||String.fromCharCode.apply(null,b.subarray(0,4))!=='IMD ')return null;
   let p=0;while(p<b.length&&b[p]!==0x1a)p++;
   const comment=String.fromCharCode.apply(null,b.subarray(4,Math.min(p,4+120))).split(/\r?\n/)[0].trim();
   p++;const entries=[];let tracks=0;
   while(p+5<=b.length){
-    const cyl=b[p+1],hb=b[p+2],ns=b[p+3],sc=b[p+4];p+=5;
+    const mode=b[p],cyl=b[p+1],hb=b[p+2],ns=b[p+3],sc=b[p+4];p+=5;
     if(sc===0xff)throw Error('IMD image uses variable sector sizes.');
     const size=128<<sc,head=hb&1;
     const smap=b.subarray(p,p+ns);p+=ns;
@@ -5511,7 +5758,7 @@ function parseIMD(b){
       else if(type%2===1){data=b.slice(p,p+size);p+=size}
       else{data=new Uint8Array(size).fill(b[p++])}
       if(type>=5)ok=false;
-      if(data)entries.push({cyl,head,c:cmap?cmap[s]:cyl,r:smap[s],n:sc,data,ok});
+      if(data)entries.push({cyl,head,c:cmap?cmap[s]:cyl,r:smap[s],n:sc,data,ok,fmTrack:mode<3});
     }
   }
   return {imd:true,entries,label:'ImageDisk IMD',detail:tracks+' track records'+(comment?' · '+comment:'')};
@@ -5664,7 +5911,7 @@ function parseTD0(b){
   }
   if(trunc)notes.push('file is truncated');
   const vs=Math.floor(ver/10)+'.'+(ver%10),rateTxt=['250','300','500'][rate&3]+' kbps'+(rate&0x80?' FM':'');
-  return {imd:true,tag:'TD0',entries,anoms:anoms.slice(0,200),container:'Teledisk TD0 → sector image',label:'Teledisk TD0',
+  return {imd:true,tag:'TD0',entries,comment,verTxt:vs,rateTxt,anoms:anoms.slice(0,200),container:'Teledisk TD0 → sector image',label:'Teledisk TD0',
     detail:'v'+vs+(adv?(ver<0x14?' · advanced compression (LZW)':' · advanced compression'):'')+' · '+tracks+' track records · '+rateTxt+' · '+(sides===1?'1 side':'2 sides')+(comment?' · '+comment:'')+(notes.length?' · '+notes.join(', '):'')};
 }
 
@@ -5673,6 +5920,7 @@ function detect(b,name){
   if(b.length>=4&&b[0]===0x53&&b[1]===0x43&&b[2]===0x50)return 'SCP';
   if(b.length>=8){const s=String.fromCharCode.apply(null,b.subarray(0,8));if(s==='HXCPICFE'||s==='HXCHFEV3')return 'HFE';if(s==='GCR-1541')return 'G64'}
   if(b.length>=4){const s=String.fromCharCode.apply(null,b.subarray(0,4));if(s==='WOZ1'||s==='WOZ2')return 'WOZ';if(s==='A2R2'||s==='A2R3')return 'A2R';if(s==='IMD ')return 'IMD'}
+  if(dmkHeaderOk(b,name))return 'DMK';
   if(td0HeaderOk(b)||(ext(name)==='td0'&&b.length>=12&&(b[0]===0x54||b[0]===0x74)&&(b[1]===0x44||b[1]===0x64)))return 'TD0';
   if(ext(name)==='nib'&&(b.length===232960||b.length===266240))return 'NIB';
   if(isKF(b,name))return 'KF';
@@ -5760,12 +6008,15 @@ function convert(ab,name,extra){
     else if(kind==='NIB')src=parseNIB(b,name);
     else if(kind==='G64')src=parseG64(b);
     else if(kind==='IMD')src=parseIMD(b);
+    else if(kind==='DMK')src=parseDMK(b,name);
     else if(kind==='TD0')src=parseTD0(b);
     else if(kind==='KF'){const list=(extra&&extra.length?extra:[{name,ab}]);src=parseKFSet(list)}
   }catch(err){return {error:err.message,kind}}
   if(!src)return {error:'The file header was recognised but no tracks could be read.',kind};
   if(src.imd){
     if(!src.entries.length)return {error:(src.tag||'IMD')+' image contains no readable sector data.',kind};
+    {const lin=irmxLinearize(src.entries,src);
+     if(lin)return {ab:lin.img.buffer,geo:lin.geo,fmt:'irmx',container:(src.container||'IMD sector dump')+' (iRMX 86 track order)',note:'',name:'disk.img',badLbas:lin.badLbas,size:512,report:lin.report,hint:{irmxTracks:lin.tracks,irmxLayout:lin.layouts},kind}}
     const sp=splitSideIds(src.entries.map(e=>({cyl:e.cyl,head:e.head,c:e.c,r:e.r,n:e.n,data:e.data,ok:e.ok})));
     const res=assembleIBM(sp.entries,src.tag||'IMD');
     return {ab:res.img.buffer,geo:res.geo,fmt:'ibm',container:src.container||'IMD sector dump',note:'',name:'disk.img',badLbas:res.badLbas,size:res.size,report:summarize({label:src.label,detail:src.detail},{kind:'ibm',cell:0},res,'all',dumpAnoms(src,res)).concat(traceBackRows(res)).concat(sp.shift?[['—','Sector numbering','Sector IDs run continuously across the sides (side 0: '+sp.from+'–'+(sp.to-1)+', side 1: '+sp.to+'–'+sp.last+', as on Kaypro and Zorba CP/M disks). Side 1 is renumbered to '+sp.from+'–'+(sp.last-sp.shift)+' so each cylinder reads as 2 sides of '+sp.shift+' sectors.']]:[])};
@@ -5817,7 +6068,9 @@ function convert(ab,name,extra){
   if(src.label==='G64'){try{for(const r of g64DensityRows(src))report.push(r)}catch(_){}}
   return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:'MFM sector image',amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0};
 }
-return {detect,convert,parseKFSet,version:'1.1'};
+/* cheap structural parse for the file list (DMK / TD0 only) */
+function peek(b,name){const k=detect(b,name);if(k==='DMK')return parseDMK(b,name);if(k==='TD0')return parseTD0(b);return null}
+return {detect,convert,parseKFSet,peek,version:'1.1'};
 })();
 
 </script>
@@ -8192,7 +8445,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.15'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.16'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -8235,7 +8488,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
      if(entries.some(en=>en.isDirectory)){setStatus('Reading folder…');readDroppedEntries(entries).then(list=>handleSelection(list,true)).catch(err=>setStatus('Could not read the dropped folder: '+err.message,true))}
      else if(plain.length)handleSelection(plain.map(f=>({file:f,path:f.name})),false)})}
   /* ---------- Image library: open a folder (or several files) and pick the current image ---------- */
-  const DISK_EXTS=new Set('img ima imz dsk bin d64 d71 d81 adf atr xfd st msa po do 2mg 2img hdv trd ssd dsd msx mdi woz a2r nib g64 dms ipf hfe scp raw imd td0 fdi fd ddi dvz dc42 dc image'.split(' '));
+  const DISK_EXTS=new Set('img ima imz dsk bin d64 d71 d81 adf atr xfd st msa po do 2mg 2img hdv trd ssd dsd msx mdi woz a2r nib g64 dms ipf hfe scp raw imd dmk td0 fdi fd ddi dvz dc42 dc image iso'.split(' '));
+  E.accept=Array.from(DISK_EXTS).map(x=>'.'+x).join(',')+',application/octet-stream'; // picker list always mirrors the supported extensions
 
   /* WinImage .imz = an ordinary ZIP archive holding one raw floppy image (.ima). Unpack it here (async, DecompressionStream) so the synchronous decoder sees the flat image. */
   let pendingWrap=null;
@@ -8390,21 +8644,52 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   const libDate=ms=>ms?new Date(ms).toISOString().slice(0,10):'—';
 
   /* ----- cheap per-file details (no full decode): capacity from size, header peek for flux files ----- */
-  const FLUX_EXTS=new Set(['scp','raw','hfe','woz','a2r','nib','g64','ipf']),CONTAINER_EXTS=new Set(['dms','msa','td0','imd','fdi','mdi']);
+  const FLUX_EXTS=new Set(['scp','raw','hfe','woz','a2r','nib','g64','ipf']),CONTAINER_EXTS=new Set(['dms','msa','td0','imd','dmk','fdi','mdi']);
   const CAP_BY_SIZE={92160:'90 KB (Atari 810)',133120:'130 KB (Atari 810 ED)',143360:'140 KB (Apple II)',163840:'160 KB (5.25" SS DD)',174848:'C64 35 tracks',175531:'C64 35 tracks + error info',209664:'C64 43 tracks',210483:'C64 43 tracks + error info',184320:'180 KB (5.25" SS DD)',196608:'C64 40 tracks',327680:'320 KB (5.25" DS DD)',349696:'C64 D71',351062:'C64 D71 + error info',368640:'360 KB (5.25" DD)',409600:'400 KB (Mac 3.5" SS)',737280:'720 KB (3.5" DD)',819200:'800 KB (Mac / D81)',901120:'880 KB (Amiga DD)',983040:'960 KB (Amiga DD, 12 sectors/track)',1228800:'1.2 MB (5.25" HD)',1474560:'1.44 MB (3.5" HD)',1802240:'1.76 MB (Amiga HD)',2949120:'2.88 MB (3.5" ED)'};
+  /* One-line geometry of the image currently held in the globals (after prepareImage): the same wording for every format.
+     Uses the recorded track layout when there is one (flux / IMD / DMK / TD0 / CPC / iRMX), else the filesystem / container geometry. */
+  function geoSummary(){
+    try{
+      const d=disk;if(!d)return '';
+      const fi=fluxInfo,hint=(fi&&fi.hint)||{},rh=(retroInfo&&retroInfo.hint)||{};
+      let tr=null,modes=new Set();
+      if(fi&&fi.layout&&fi.layout.tracks&&fi.layout.tracks.length){tr=fi.layout.tracks.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));
+        const FM={ibm:'MFM',amiga:'Amiga MFM',c64:'GCR (C64)',mac:'GCR (Mac)',apple:'GCR (Apple II)'};if(FM[fi.fmt])modes.add(FM[fi.fmt])}
+      else{const cx=rh.cpcTracks||(d.fsType==='IRMX86'?hint.irmxLayout:null);
+        if(cx&&cx.length){tr=cx.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));for(const t of cx)modes.add(t.fm?'FM':'MFM')}}
+      const zoneFmt=!!(fi&&/^(c64|mac|apple)$/.test(fi.fmt))||/^(MAC_|APPLE_|CBM_)/.test(d.fsType||'')||!!(d.mac);
+      let cyl=0,heads=0,groups=[];
+      const group=list=>{   /* list of {n,sz} -> "26×256 B + 26×128 B (mixed)" / "21/19/18/17×256 B (zoned)" */
+        const bySize=new Map();for(const t of list){if(!t.n)continue;let m=bySize.get(t.sz);if(!m)bySize.set(t.sz,m=new Map());m.set(t.n,(m.get(t.n)||0)+1)}
+        const sizes=[...bySize.keys()].sort((a,b)=>{const ca=[...bySize.get(a).values()].reduce((x,y)=>x+y,0),cb=[...bySize.get(b).values()].reduce((x,y)=>x+y,0);return cb-ca});
+        const out=sizes.slice(0,3).map(sz=>{const ns=[...bySize.get(sz).keys()].sort((a,b)=>b-a);return (ns.length>1?ns.join('/'):ns[0])+'×'+sz+' B'+(ns.length>1?(zoneFmt?' (zoned)':' (varies)'):'')});
+        return out.join(' + ')+(sizes.length>3?' + '+(sizes.length-3)+' more':'')+(sizes.length>1?' (mixed)':'');
+      };
+      if(tr){for(const t of tr){if(t.cyl+1>cyl)cyl=t.cyl+1;if(t.head+1>heads)heads=t.head+1}
+        const n=cyl*heads,rec=tr.length;
+        return cyl+' cyl × '+heads+' head'+(heads===1?'':'s')+(rec!==n?' ('+rec+' track'+(rec===1?'':'s')+' recorded)':'')+' · '+group(tr)+(modes.size?' · '+[...modes].join(' / '):'')}
+      const g=imageGeometry(d);if(!g||!(g.cylinders>0)||!(g.heads>0))return '';
+      let list;
+      if(g.trackMap)list=g.trackMap.map(t=>({n:t.sectors,sz:d.bps}));else list=[{n:g.spt,sz:d.bps}];
+      const half=g.cylinders+' cyl × '+g.heads+' head'+(g.heads===1?'':'s');
+      return half+' · '+group(list.length?list:[{n:g.spt,sz:d.bps}]);
+    }catch(_){return ''}
+  }
+  const itGeo=it=>{const g=it.geo&&it.geo!=='-'?it.geo:(it.result&&it.result.geo)||'';return g};
   function libDetails(it){
-    if(it.kind==='kf'){if(it.kfHdr)return it.kfHdr;const g=it.geom;return g?'KryoFlux · '+g.cyl+' cyl × '+g.sides+' side'+(g.sides===1?'':'s')+' · '+it.tracks+' track files':'KryoFlux · '+it.tracks+' track file'+(it.tracks===1?'':'s')}
-    if(it.rawSector&&it.hdr)return it.hdr;
-    if(FLUX_EXTS.has(it.ext))return 'Flux'+(it.hdr?' · '+it.hdr:'');
-    if(it.ext==='imd'&&it.hdr)return it.hdr;
-    if(it.ext==='imz'){const r=it.result;return 'WinImage zip-compressed image'+(r&&r.geoTxt?' · '+r.geoTxt:'')}
-    if(CONTAINER_EXTS.has(it.ext))return 'Container / compressed'+(it.hdr?' · '+it.hdr:'');
+    const geo=itGeo(it),cat=(a,b)=>b?(a?a+' · '+b:b):a;
+    if(it.kind==='kf'){if(it.kfHdr)return cat(it.kfHdr,geo);const g=it.geom;return cat(g?'KryoFlux · '+g.cyl+' cyl × '+g.sides+' side'+(g.sides===1?'':'s')+' · '+it.tracks+' track files':'KryoFlux · '+it.tracks+' track file'+(it.tracks===1?'':'s'),geo)}
+    if(it.rawSector&&it.hdr)return cat(it.hdr,geo);
+    if(FLUX_EXTS.has(it.ext)){
+      let h=it.hdr||'';
+      if(geo){h=h.replace(/\d+ cylinders × \d sides \(\d+ tracks total\)\s*·?\s*/,'').replace(/^\d+ tracks · \d sides? · /,'').replace(/^\d+ tracks · \d sides?$/,'').replace(/[ ·]+$/,'')}
+      return cat('Flux'+(h?' · '+h:''),geo)}
+    if(CONTAINER_EXTS.has(it.ext)&&it.hdr)return it.hdr;
+    if(it.ext==='imz'){return cat('WinImage zip-compressed image',geo||(it.result&&it.result.geoTxt)||'')}
+    if(CONTAINER_EXTS.has(it.ext))return cat('Container / compressed'+(it.hdr?' · '+it.hdr:''),geo);
     if(it.cpcHdr)return it.cpcHdr;
-    /* The size-only guess (e.g. 409600 = Mac 3.5" SS) is wrong for foreign filesystems: once the image is decoded, describe the real geometry instead. */
-    const r=it.result,fst=r&&r.fsType||'';
-    if(fst&&!/^(MAC_|APPLE_|CBM_|ATARI|AMIGA)/.test(fst)&&r.geoTxt)return 'Sector image · '+fmtKB(it.size)+' ('+r.geoTxt+')';
     const cap=CAP_BY_SIZE[it.size];
-    return 'Sector image'+(cap?' · '+cap:'');
+    return cat(cat('Sector image',cap||fmtKB(it.size)),geo||(it.result&&it.result.geoTxt)||'');
   }
   function fmtKB(n){return n>=1048576?(n/1048576).toFixed(2).replace(/\.?0+$/,'')+' MB':Math.round(n/1024)+' KB'}
   function peekHeader(ext,b){
@@ -8695,7 +8980,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     const add=(sev,kind,msg)=>{if(!errs.some(e=>e.kind===kind&&e.msg===msg))errs.push({sev,kind,msg})};
     const live=entries.filter(f=>!f.directory&&!f.deleted);
     const fsName=d.valid?(d.fatType+(d.platform?' · '+d.platform:'')):(d.formatLabel||'Unrecognised / raw image');
-    const r={fsType:d.fsType||'',geoTxt:(d.spt&&d.heads&&d.bps&&d.total)?Math.round(d.total/(d.spt*d.heads))+' cyl × '+d.heads+' head'+(d.heads===1?'':'s')+' × '+d.spt+' sec × '+d.bps+' B':'',fs:fsName,vol:d.volLabel||'',files:live.length,dirs:entries.filter(f=>f.directory).length,deleted:entries.filter(f=>f.deleted).length,
+    const r={fsType:d.fsType||'',geoTxt:(d.spt&&d.heads&&d.bps&&d.total)?Math.round(d.total/(d.spt*d.heads))+' cyl × '+d.heads+' head'+(d.heads===1?'':'s')+' × '+d.spt+' sec × '+d.bps+' B':'',geo:geoSummary(),fs:fsName,vol:d.volLabel||'',files:live.length,dirs:entries.filter(f=>f.directory).length,deleted:entries.filter(f=>f.deleted).length,
              container:(retroInfo&&retroInfo.container)||'',flux:null,errors:errs,failed:false,serial:d.serial||''};
     try{r.usage=usageStats(d,entries,live)}catch(_){r.usage=null}
     try{
@@ -9896,7 +10181,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(ab.byteLength<512)throw Error('Image is smaller than one sector.');
     fluxInfo=null;
     {let f=null;try{f=FluxDisk.convert(ab,name,extra)}catch(err){throw Error('Flux decoding failed: '+err.message)}
-     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0};
+     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0,hint:f.hint||null};
        const base=f.kind==='KF'?'KryoFlux disk':name.replace(/\.[^.\/]*$/,'');name=base+'.'+String(f.name||'disk.img').split('.').pop()}}
     currentName=name;retroInfo={container:'',hint:{},note:''};
     if(wrap){retroInfo.container=wrap.container;retroInfo.note=wrap.note}
@@ -9940,7 +10225,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if (target && target.hasAttribute('data-lba')) {
       const lba = Number(target.dataset.lba);
       const titleText = target.getAttribute('data-title');
-      const hexHtml = getSectorPreviewHTML(lba, disk);
+      const hexHtml = getSectorPreviewHTML(lba, disk, target.dataset.poff!==undefined?Number(target.dataset.poff):undefined, target.dataset.plen!==undefined?Number(target.dataset.plen):undefined);
       customTooltip.innerHTML = '<strong style="font-family:Inter,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:12.5px;display:block;margin-bottom:12px;white-space:normal;max-width:480px;line-height:1.4;color:var(--artifact-text-primary);font-weight:600;border-bottom:1px solid var(--artifact-border-light);padding-bottom:10px">' + esc(titleText) + '</strong>' + sectorOwnerHTML(lba) + hexHtml;
       customTooltip.classList.remove('hidden');
     }else if (target && target.classList.contains('rec-sec')) {
@@ -10086,10 +10371,12 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       return true;
     } catch (_) { return false; }
   }
-  function getSectorPreviewHTML(n, d) {
+  function getSectorPreviewHTML(n, d, pOff, pLen) {
     if (!bytes || !d || !d.bps) return '';
-    const start = n * d.bps;
-    const end = Math.min(start + d.bps, bytes.length);
+    /* physical sector (e.g. a 128 B or 256 B iRMX sector) instead of the 512 B inspection unit */
+    const phys = Number.isFinite(pOff) && Number.isFinite(pLen) && pLen > 0;
+    const start = phys ? pOff : n * d.bps;
+    const end = Math.min(start + (phys ? pLen : d.bps), bytes.length);
     if (start >= bytes.length) return '';
     let out = '<span class="muted" style="display:block;margin-bottom:6px">Sector Data (' + (end - start) + 'B):</span>\n';
     for (let p = start; p < end; p += 16) {
@@ -10510,7 +10797,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   }
   function decodeRetro(){
     let r=null;
-    try{r=RetroDisk.detect(bytes,currentName,retroInfo.hint||{})}catch(err){r=null}
+    try{r=RetroDisk.detect(bytes,currentName,Object.assign({},retroInfo.hint||{},fluxInfo&&fluxInfo.hint||{}))}catch(err){r=null}
     if(!r)return null;
     /* "recognised but not decoded" results assume 512-byte sectors; a decoded container (TD0 / IMD / flux) knows the real size */
     {const fsz=fluxInfo&&fluxInfo.size;
@@ -10783,17 +11070,18 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
      Positions are modelled from standard IBM-MFM byte counts (6250 bytes per revolution, 22-byte ID field, 22-byte gap 2, 18 bytes of data-field overhead,
      the DSK's GAP3 shrunk if the track would otherwise overflow), so interleave, per-track sector counts/sizes and the gap before the index are drawn as in HxC. */
   function cpcSynthLayout(cpc,bps){
-    const CAP=6250,tracks=[];
+    const CAP0=6250,tracks=[];
     for(const t of cpc){
-      const n=t.sectors.length;if(!n)continue;
-      let fixed=0;for(const q of t.sectors)fixed+=22+22+18+q.size;
+      const n=t.sectors.length;if(!n)continue;const CAP=t.cap||CAP0;
+      const k=t.fm?2:1;let fixed=0;for(const q of t.sectors)fixed+=22+22+18+q.size*k;
       let start=Math.min(146,Math.max(0,CAP-fixed)),gap3=Math.max(t.gap||0,1);
-      if(start+fixed+n*gap3>CAP)gap3=Math.max(8,Math.floor((CAP-start-fixed)/n));
+      if(t.cap&&!t.gap)gap3=Math.max(1,Math.min(54,Math.floor((CAP-start-fixed)/n)));
+      if(start+fixed+n*gap3>CAP)gap3=Math.max(1,Math.floor((CAP-start-fixed)/n));
       let pos=start;const secs=[];
       for(const q of t.sectors){
-        const a=pos,b=pos+22,c0=pos+44,d=pos+44+18+q.size;
+        const a=pos,b=pos+22,c0=pos+44,d=pos+44+18+q.size*k;
         const st2=q.st2||0,st1=q.st1||0;
-        secs.push({c:q.c,h:q.h,r:q.r,n:q.n,size:q.size,idOk:true,hasData:true,dOk:!((st1&0x20)||(st2&0x20)),deleted:!!(st2&0x40),weak:(q.copies||1)>1,short:false,keptBytes:q.size,
+        secs.push({name:q.name,c:q.c,h:q.h,r:q.r,n:q.n,size:q.size,idOk:true,hasData:true,dOk:!((st1&0x20)||(st2&0x20)),deleted:!!(st2&0x40),weak:(q.copies||1)>1,short:false,keptBytes:q.size,
           a:a/CAP,b:b/CAP,c0:c0/CAP,d:Math.min(1,d/CAP),lba:Math.floor(q.off/bps),off:q.off,len:q.len});
         pos=d+gap3;
       }
@@ -10822,7 +11110,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   }
   function recLayoutOf(){const fl=fluxLayoutBase();
     if(fl){if(recAlign!=='aligned')return fl;if(!alignCache||alignCache.s!==fl)alignCache={s:fl,v:alignLayout(fl)};return alignCache.v}
-    if(retroInfo&&retroInfo.hint&&retroInfo.hint.cpcTracks&&disk&&disk.bps){if(!cpcLay||cpcLay.d!==disk||cpcLay.b!==bytes)cpcLay={d:disk,b:bytes,v:cpcSynthLayout(retroInfo.hint.cpcTracks,disk.bps)};if(cpcLay.v)return cpcLay.v}
+    {const cx=retroInfo&&retroInfo.hint&&retroInfo.hint.cpcTracks?retroInfo.hint.cpcTracks:(fluxInfo&&fluxInfo.hint&&fluxInfo.hint.irmxLayout&&disk&&disk.fsType==='IRMX86'?fluxInfo.hint.irmxLayout:null);
+    if(cx&&disk&&disk.bps){if(!cpcLay||cpcLay.d!==disk||cpcLay.b!==bytes)cpcLay={d:disk,b:bytes,v:cpcSynthLayout(cx,disk.bps)};if(cpcLay.v)return cpcLay.v}}
 if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:nominalLayout()};return nomCache.v}
   function recHasAnomaly(L){
     const cnt=new Map();for(const t of L.tracks)cnt.set(t.sectors.length,(cnt.get(t.sectors.length)||0)+1);
@@ -10967,7 +11256,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
               const cluster=lba>=0&&d.valid&&lba>=d.dataStart?2+Math.floor((lba-d.dataStart)/d.spc):-1;
               const isBad=lba>=0&&((badClusters.has(cluster)&&usedBadSet.has(cluster))||density.isBadContent),softBad=lba>=0&&!isBad&&badClusters.has(cluster),isFiller=!!(density&&density.isF6);
               const title=loc+(lba>=0?' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:''):' · not part of the decoded image')+(st[2]?'':' · '+st[1])+(lba>=0&&density&&density.isMarker?' · Unreadable (marker, hatched red)':isBad?' · Bad sector (red)':softBad?' · Bad cluster marked in the FAT, reads OK (tinted red)':'')+(isFiller?' · Filler (0xF6)':'')+(nom?'':ang(pv.c0,pv.d));
-              g+='<path class="rec-sec'+(lba>=0?' disk-sector '+(ufs?'ufs-map-cell ':'')+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':''):'')+'"'+(lba>=0?' data-lba="'+lba+'"':'')+(lba>=0&&density&&density.isMarker?' data-unr="1"':'')+(ufs&&lba>=0?' data-lba-end="'+lba+'"':'')+' data-glean-id="rec-data-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" aria-label="'+esc(loc+(lba>=0?', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', bad cluster in the FAT shown tinted red':''):''))+'" data-ok="'+(st[2]&&!isBad?1:0)+'" data-title="'+esc(title)+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU)+'"></path>';
+              g+='<path class="rec-sec'+(lba>=0?' disk-sector '+(ufs?'ufs-map-cell ':'')+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':''):'')+'"'+(lba>=0?' data-lba="'+lba+'"':'')+(lba>=0&&density&&density.isMarker?' data-unr="1"':'')+(lba>=0&&q.off!==undefined&&q.len>0&&q.len!==size?' data-poff="'+q.off+'" data-plen="'+q.len+'"':'')+(ufs&&lba>=0?' data-lba-end="'+lba+'"':'')+' data-glean-id="rec-data-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" aria-label="'+esc(loc+(lba>=0?', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', bad cluster in the FAT shown tinted red':''):''))+'" data-ok="'+(st[2]&&!isBad?1:0)+'" data-title="'+esc(title)+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU)+'"></path>';
             }
           }
         }
@@ -11696,7 +11985,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   }
   function u32BE(buf, offset) { return (buf[offset]<<24 | buf[offset+1]<<16 | buf[offset+2]<<8 | buf[offset+3]) >>> 0; }
 
-  function isTextFile(file,sample){const ext=String(file.name||'').toLowerCase().split('.').pop(),known=/^(txt|text|log|md|markdown|csv|tsv|json|xml|yaml|yml|ini|cfg|conf|toml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|sh|bat|ps1|c|h|cc|cpp|hpp|rs|go|java|kt|swift|sql|asm|s|rst|properties|makefile)$/i.test(ext);if(known)return true;if(!sample.length)return false;let printable=0;for(const b of sample){if(b===0)return false;if(b===9||b===10||b===13||(b>=32&&b<=126)||b>=0xc2)printable++}return printable/sample.length>=0.9}
+  function isTextFile(file,sample){const ext=String(file.name||'').toLowerCase().split('.').pop(),known=/^(txt|text|log|md|markdown|csv|tsv|json|xml|yaml|yml|ini|cfg|conf|toml|html|htm|css|js|mjs|cjs|ts|tsx|jsx|py|sh|bat|ps1|c|h|cc|cpp|hpp|rs|go|java|kt|swift|sql|asm|s|rst|properties|makefile)$/i.test(ext);if(known)return true;if(!sample.length)return false;let printable=0;for(const b of sample){if(b===0)return false;if(b===9||b===10||b===13||(b>=32&&b<=126)||b>=0x80||b===12||b===26||b===27)printable++}return printable/sample.length>=0.9}
   function mimeFor(file,data){return imageMime(data)||({txt:'text/plain',text:'text/plain',log:'text/plain',md:'text/markdown',csv:'text/csv',tsv:'text/tab-separated-values',json:'application/json',xml:'application/xml',yaml:'text/yaml',yml:'text/yaml',html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',py:'text/x-python',sh:'text/x-shellscript'}[String(file.name||'').toLowerCase().split('.').pop()]||'application/octet-stream')}
   
   function setPreviewState(file,kind,note){
@@ -11712,6 +12001,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     $('previewPlaceholder').classList.toggle('preview-hidden',kind!=='none');
     
     $('previewModeToggle').classList.toggle('hidden', !file || file.directory || kind === 'none');
+    $('previewEncBox').classList.add('hidden'); // shown again by renderDecodedText / hex view when the encoding applies
 
     $('previewBadge').textContent=file?(file.archive?'Archive':file.directory?'Directory':(file.deleted?'Deleted file':(file.size===0?'Empty file':'Selected file'))):'No file selected';
     $('previewNote').textContent=note||'';
@@ -11844,12 +12134,12 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     text.textContent = details;
   }
 
-  function renderHexDump(buf, baseOffset = 0) {
+  function renderHexDump(buf, baseOffset = 0, enc = null) {
     let out = '';
     for (let p = 0; p < buf.length; p += 16) {
       const row = buf.subarray(p, Math.min(p + 16, buf.length));
       const hx = Array.from(row, hex).join(' ');
-      const asc = Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('');
+      const asc = enc ? hexAsciiCol(row, enc) : Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('');
       out += (baseOffset + p).toString(16).padStart(8, '0').toUpperCase() + '  ' + hx.padEnd(47, ' ') + ' | ' + asc + '\n'; // plain text: callers use textContent, so no HTML escaping here
     }
     return out;
@@ -11998,6 +12288,56 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
 
 
   /* Type dispatch for a payload (a selected file, or an entry opened from an archive). */
+  /* ---- Text decoding for the file preview: auto-detects DOS (CP437) ASCII art, with a manual override ---- */
+  const DOS_HI='ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+  const DOS_LOW='\u0000\u263a\u263b\u2665\u2666\u2663\u2660\u2022\u25d8\u25cb\u25d9\u2642\u2640\u266a\u266b\u263c\u25ba\u25c4\u2195\u203c\u00b6\u00a7\u25ac\u21a8\u2191\u2193\u2192\u2190\u221f\u2194\u25b2\u25bc';
+  let previewEnc='auto', previewDosOn=false;
+  const GFX_RE=/[\u2500-\u259f]/;
+  function detectTextEnc(d){
+    let hi=0,gfx=0,c1=0;
+    for(let i=0;i<d.length;i++){const b=d[i];if(b>=128){hi++;if(b>=0xb0&&b<=0xdf)gfx++;else if(b<0xa0&&b!==0x80&&b!==0x85&&b!==0x99&&!(b>=0x91&&b<=0x97))c1++}}
+    if(!hi)return 'utf8';
+    try{new TextDecoder('utf-8',{fatal:true}).decode(d);return 'utf8'}catch(_){}
+    if(gfx/hi>=0.25||c1>=hi*0.3)return 'cp437';
+    return 'win1252';
+  }
+  const ENC_LABEL={utf8:'UTF-8',cp437:'CP437 (DOS)',win1252:'Windows-1252',macroman:'Mac OS Roman',sjis:'Shift-JIS',euckr:'EUC-KR'};
+  function decodeTextEnc(d,enc){
+    let n=d.length;
+    {const z=d.lastIndexOf(0x1a);if(z>=0){let t=true;for(let i=z+1;i<n;i++)if(d[i]!==13&&d[i]!==10&&d[i]!==0&&d[i]!==0x1a){t=false;break}if(t)n=z}} /* DOS Ctrl-Z end-of-file marker (and anything after it that is only padding) */
+    d=d.subarray(0,n);
+    if(enc==='cp437'){
+      let out='';
+      for(let i=0;i<d.length;i++){
+        const b=d[i];
+        if(b===13){if(d[i+1]===10)i++;out+='\n'}
+        else if(b===10||b===9)out+=String.fromCharCode(b);
+        else if(b===0)out+=' ';
+        else if(b<32)out+=DOS_LOW[b];
+        else if(b===127)out+='\u2302';
+        else out+=b<128?String.fromCharCode(b):DOS_HI[b-128];
+      }
+      return out;
+    }
+    if(enc==='macroman')return macTextPreview(d);
+    const label={win1252:'windows-1252',sjis:'shift_jis',euckr:'euc-kr'}[enc]||'utf-8';
+    try{return new TextDecoder(label).decode(d)}catch(_){return new TextDecoder('utf-8').decode(d)}
+  }
+  function showEncControls(){$('previewEncBox').classList.remove('hidden');$('previewEnc').value=previewEnc;$('previewDos').checked=previewDosOn}
+  function renderDecodedText(file,data){
+    const amount=Math.min(data.length,TEXT_PREVIEW_LIMIT),chunk=data.subarray(0,amount);
+    const auto=previewEnc==='auto',enc=auto?detectTextEnc(chunk):previewEnc;
+    const txt=decodeTextEnc(chunk,enc),pre=$('previewText');
+    pre.textContent=txt;
+    const art=enc==='cp437'||GFX_RE.test(txt);
+    pre.classList.toggle('dos',art);
+    pre.classList.toggle('dos-look',art&&previewDosOn);
+    setPreviewState(file,'text','Text preview \u00b7 '+ENC_LABEL[enc]+' decoded'+(auto?' (auto-detected; change it with Encoding)':'')+(art?' \u00b7 fixed-width, no wrapping for block/line graphics.':'.')+(data.length>amount?' Truncated at 256 KiB.':''));
+    showEncControls();
+  }
+  function hexAsciiCol(row,enc){
+    return Array.from(row,b=>b>=32&&b<127?String.fromCharCode(b):(b>=128&&enc==='cp437'?DOS_HI[b-128]:(b>=0xa0&&enc==='win1252'?String.fromCharCode(b):'.'))).join('');
+  }
   function macTextPreview(d) {
     let out = '';
     for (let i = 0; i < d.length; i++) {
@@ -12013,8 +12353,10 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     const image=$('previewImage'), text=$('previewText');
     try {
       if (activePreviewMode === 'hex') {
-        text.textContent = renderHexDump(data.subarray(0, Math.min(data.length, TEXT_PREVIEW_LIMIT)));
-        setPreviewState(file, 'hex', data.length > TEXT_PREVIEW_LIMIT ? 'Hex dump truncated at 256 KiB.' : 'Raw payload hex view.');
+        const hexEnc = previewEnc === 'auto' ? detectTextEnc(data.subarray(0, Math.min(data.length, 4096))) : previewEnc;
+        text.textContent = renderHexDump(data.subarray(0, Math.min(data.length, TEXT_PREVIEW_LIMIT)), 0, hexEnc);
+        setPreviewState(file, 'hex', (data.length > TEXT_PREVIEW_LIMIT ? 'Hex dump truncated at 256 KiB.' : 'Raw payload hex view.') + (hexEnc === 'cp437' || hexEnc === 'win1252' ? ' ASCII column: ' + ENC_LABEL[hexEnc] + '.' : ''));
+        showEncControls();
         return;
       }
 
@@ -12090,9 +12432,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
           setPreviewState(file, 'text', 'Macintosh text · Mac OS Roman decoded, CR line endings converted.' + (file.size > amount ? ' Truncated at 256 KiB.' : ''));
           return;
         }
-        const decoded = new TextDecoder('utf-8', {fatal: false}).decode(data.subarray(0, amount));
-        text.textContent = decoded;
-        setPreviewState(file, 'text', file.size > amount ? 'Text preview truncated at 256 KiB.' : 'Text preview · UTF-8 decoded.');
+        renderDecodedText(file, data);
         return;
       }
 
@@ -12109,7 +12449,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     clearPreviewObjectUrl(); stopAudio();
     const image=$('previewImage');
     image.removeAttribute('src'); image.style.width=''; image.style.imageRendering='';
-    $('previewText').textContent='';
+    $('previewText').textContent='';$('previewText').classList.remove('dos','dos-look');
     $('previewPdf').removeAttribute('src');
     $('previewArchive').textContent='';
   }
@@ -12272,6 +12612,8 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   }
 
   // Toggle formatted vs raw hex mode
+  $('previewEnc').onchange = e => { previewEnc = e.target.value; if (selectedFile) updateFilePreview(selectedFile); };
+  $('previewDos').onchange = e => { previewDosOn = e.target.checked; const pre = $('previewText'); pre.classList.toggle('dos-look', previewDosOn && pre.classList.contains('dos')); };
   $('previewModeToggle').onclick = e => {
     const btn = e.target.closest('button[data-preview-mode]');
     if (!btn) return;
@@ -12699,7 +13041,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     const d=disk,isMac=!!(d.fsType&&d.fsType.startsWith('MAC_'));
     $('downloadResource').hidden=true;$('downloadResource').disabled=true;
     $('downloadFile').textContent=isMac?'Download data fork':'Download file';
-    $('stats').innerHTML=[['Image size',sizeFmt(bytes.length)],['Logical sectors',fmt(d.total)],['Sector size',fmt(d.bps)+' B'],['Format',d.valid?d.fatType+(d.platform?' · '+d.platform:''):(d.formatLabel||'Raw / unknown')]].map((x,i)=>'<div class="stat" data-glean-id="stat-'+['image-size','sector-count','sector-size','fat-type'][i]+'"><div class="value">'+esc(x[1])+'</div><div class="caption">'+esc(x[0])+'</div></div>').join('');
+    $('stats').innerHTML=[['Image size',sizeFmt(bytes.length)],[d.geo&&d.geo.sizeText?'512-byte units':'Logical sectors',fmt(d.total)],['Sector size',(d.geo&&d.geo.sizeText)||(fmt(d.bps)+' B')],['Format',d.valid?d.fatType+(d.platform?' · '+d.platform:''):(d.formatLabel||'Raw / unknown')]].map((x,i)=>'<div class="stat" data-glean-id="stat-'+['image-size','sector-count','sector-size','fat-type'][i]+'"><div class="value">'+esc(x[1])+'</div><div class="caption">'+esc(x[0])+'</div></div>').join('');
     
     $('maptype').textContent=d.valid?(d.volLabel||d.fatType):(d.formatLabel||'RAW IMAGE');
     renderDiskLayout();
@@ -12823,7 +13165,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     document.querySelector('.tracktop .label').innerHTML='TRACK MAP · CYLINDER <b id="geomCylinder">0</b>';
     const isUfs=d.fsType==='NEXTSTEP_UFS1',isTar=d.fsType==='SUN_TAR',isMac=!!(d.fsType&&d.fsType.startsWith('MAC_'));
     $('geometryBadge').textContent=(d.foreign||g.contGeo)?String(g.badge||g.label||'DISK').toUpperCase():isMac?(d.fsType==='MAC_MFS'?'MACINTOSH MFS':'MACINTOSH HFS'):isTar?(d.archiveBadge||'SUN TAR ARCHIVE'):isUfs?'UFS1 SUPERBLOCK':'BPB GEOMETRY';
-    const items=(d.foreign||g.contGeo)?[['Format',g.label],['Tracks / cylinders',fmt(g.cylinders)],['Heads / sides',fmt(g.heads)],['Sectors per track',g.variable?'variable (zoned)':fmt(g.spt)],['Sector size',fmt(d.bps)+' B'],...(g.facts||[]).filter(x=>!/^(sector size|sectors per track|tracks|cylinders|heads)$/i.test(x[0]))]:isMac?[["Floppy format",d.mac.label],["Tracks / cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Sectors per track",g.variable?'12 / 11 / 10 / 9 / 8 (GCR)':'18 (MFM)'],["Raw sector size",'512 B'],["Volume",d.volLabel||'Unnamed']]:isTar?[["Format", d.archiveKind||"SunOS / POSIX TAR"],["Total Sectors", fmt(d.total)],["Sector Size", "512 B"]]:isUfs?[["Image cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Raw sectors / track",fmt(g.spt)],["Raw sector size",fmt(d.bps)+' B'],["UFS nsect / spc",fmt(g.ufsSpt)+' / '+fmt(g.ufsSpc)],["UFS filesystem cylinders",fmt(g.ufsNcyl)]]:[["Cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Sectors / track",fmt(g.spt)],["Bytes / sector",fmt(d.bps)]];
+    const items=(d.foreign||g.contGeo)?[['Format',g.label],['Tracks / cylinders',fmt(g.cylinders)],['Heads / sides',fmt(g.heads)],['Sectors per track',g.sptText||(g.variable?'variable (zoned)':fmt(g.spt))],['Sector size',g.sizeText||(fmt(d.bps)+' B')],...(g.facts||[]).filter(x=>!/^(sector size|sectors per track|tracks|cylinders|heads)$/i.test(x[0]))]:isMac?[["Floppy format",d.mac.label],["Tracks / cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Sectors per track",g.variable?'12 / 11 / 10 / 9 / 8 (GCR)':'18 (MFM)'],["Raw sector size",'512 B'],["Volume",d.volLabel||'Unnamed']]:isTar?[["Format", d.archiveKind||"SunOS / POSIX TAR"],["Total Sectors", fmt(d.total)],["Sector Size", "512 B"]]:isUfs?[["Image cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Raw sectors / track",fmt(g.spt)],["Raw sector size",fmt(d.bps)+' B'],["UFS nsect / spc",fmt(g.ufsSpt)+' / '+fmt(g.ufsSpc)],["UFS filesystem cylinders",fmt(g.ufsNcyl)]]:[["Cylinders",fmt(g.cylinders)],["Heads / sides",fmt(g.heads)],["Sectors / track",fmt(g.spt)],["Bytes / sector",fmt(d.bps)]];
     facts.innerHTML=items.map(x=>'<div class="geomfact"><div class="value">'+esc(x[1])+'</div><span class="label">'+esc(x[0])+'</span></div>').join('');
     
     let cylinderGridHtml = '<div class="cylinder-grid" id="cylinderGrid">';
@@ -12914,7 +13256,11 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     
     const gPos = geometryForLba(n, disk);
     const chsStr = (disk && disk.foreign && gPos) ? ' · ' + [locText(n, disk), (()=>{try{return (disk.lbaLabel&&!String(disk.fsType).startsWith('CBM_'))?disk.lbaLabel(n):''}catch(_){return ''}})()].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ') : (disk && disk.valid && gPos) ? ` · T${gPos.cylinder} H${gPos.head} S${gPos.sector}` : '';
-    $('sectorMeta').textContent='offset 0x'+start.toString(16).toUpperCase() + chsStr;
+    let physTxt='';
+    if(disk.fsType==='IRMX86'){try{const lay=fluxInfo&&fluxInfo.hint&&fluxInfo.hint.irmxLayout;if(lay){const hit=[];for(const t of lay)for(const q of t.sectors){if(q.off!==undefined&&q.off<end&&q.off+q.len>start)hit.push({t,q})}
+      if(hit.length){const g0=new Map();for(const x of hit){const k='C'+x.t.cyl+' H'+x.t.head+' · '+x.q.size+' B '+(x.t.fm?'FM':'MFM');(g0.get(k)||g0.set(k,[]).get(k)).push(x.q.r)}
+        physTxt=' · 512 B inspection window over physical '+[...g0].map(([k,v])=>k+' sector'+(v.length>1?'s ':' ')+(v.length>4?v[0]+'…'+v[v.length-1]+' ('+v.length+')':v.join(','))).join('; ')}}}catch(_){}}
+    $('sectorMeta').textContent='offset 0x'+start.toString(16).toUpperCase() + chsStr + physTxt;
     hexview.innerHTML+=dc42TagBlockHtml(n);
     
     document.querySelectorAll('.disk-sector.selected').forEach(x=>x.classList.remove('selected'));
