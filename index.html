@@ -255,14 +255,19 @@ body.dragging::after{content:"Drop disk image to open it";position:fixed;inset:1
 .lib-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
 .lib-title strong{display:block;font-size:14px}.lib-title span{font-size:12px;color:var(--artifact-text-secondary)}
 .lib-nav{display:flex;align-items:center;gap:8px}.lib-pos{font:12px "SF Mono",Consolas,monospace;color:var(--artifact-text-secondary);min-width:64px;text-align:center}
-.library.single .lib-tools,.library.single #libPrev,.library.single #libNext,.library.single #libPos,.library.single #libToggle,.library.single .lib-sum{display:none}
+.library.single .lib-tools,.library.single #libPrev,.library.single #libNext,.library.single #libPos,.library.single .lib-win,.library.single .lib-auto,.library.single .lib-cur,.library.single .lib-grip,.library.single .lib-sum{display:none}
 .lib-body{border-top:1px solid var(--artifact-border-light);padding:12px 16px 14px}.lib-body.collapsed{display:none}
 .lib-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .lib-search{flex:1;min-width:200px;box-sizing:border-box;border:1px solid var(--artifact-border-dark);border-radius:6px;background:var(--artifact-background);color:var(--artifact-text-primary);padding:8px 10px;font-size:13px}
 .lib-sort{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--artifact-text-secondary)}
 .lib-sort select{border:1px solid var(--artifact-border-dark);border-radius:6px;background:var(--artifact-background);color:var(--artifact-text-primary);padding:7px 8px;font-size:13px}
 .lib-empty{padding:14px 8px;font-size:12px;color:var(--artifact-text-secondary)}
-.lib-list{max-height:320px;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:8px}
+.lib-list{max-height:var(--lib-h,320px);min-height:0;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:8px}
+.btn[aria-pressed=true]{border-color:var(--artifact-primary-brand);color:var(--artifact-primary-brand)}
+.lib-cur{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;font-size:13px;font-weight:600;color:var(--artifact-primary-brand);padding:4px 8px;border-radius:6px}.lib-cur:hover{background:var(--artifact-background-light)}.lib-cur.hidden{display:none}
+.lib-auto{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--artifact-text-secondary);white-space:nowrap}
+.lib-win{display:inline-flex;gap:2px;margin-left:4px}.lib-wbtn{width:30px;height:26px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--artifact-text-primary);font:15px/1 "Segoe UI Symbol","Segoe UI",system-ui,sans-serif;cursor:pointer;padding:0}.lib-wbtn:hover{background:var(--artifact-background-light);border-color:var(--artifact-border-dark)}.lib-wbtn:focus-visible{outline:2px solid var(--artifact-primary-brand)}.lib-wbtn.hidden{display:none}
+.lib-grip{height:12px;margin-top:2px;cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center}.lib-grip::after{content:"";width:56px;height:3px;border-radius:2px;background:var(--artifact-border-dark)}.lib-grip:hover::after,.lib-grip:focus-visible::after,.lib-grip.dragging::after{background:var(--artifact-primary-brand)}.lib-grip.hidden{display:none}
 .lib-table{table-layout:fixed;border-collapse:collapse;font-size:12px}
 .lib-table th{position:sticky;top:0;z-index:2;text-align:left;font:600 11px/1.2 "SF Mono",Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--artifact-text-secondary);background:var(--artifact-background-light);border-bottom:1px solid var(--artifact-border-dark);padding:6px 8px;white-space:nowrap;overflow:hidden;user-select:none}
 .lib-table th.sortable{cursor:pointer}.lib-table th.sortable:hover,.lib-table th.sorted{color:var(--artifact-primary-brand)}
@@ -548,6 +553,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
     <section class="library hidden" id="library" aria-label="Images in folder" data-glean-id="image-library">
       <div class="lib-head">
         <div class="lib-title"><strong id="libTitle">Folder</strong><span id="libMeta"></span></div>
+        <span class="lib-cur hidden" id="libCur" role="button" tabindex="0" title="Click to show the list again"></span>
         <div class="lib-nav interactive-only">
           <button class="btn sm primary" id="libAnalyze" type="button" title="Decode every image in the list (read-only) and check it for errors">Analyze all</button>
           <button class="btn sm hidden" id="libAnalyzeSel" type="button" title="Re-analyze only the ticked images (read-only); the list and status update, no report opens">Analyze selected</button>
@@ -556,7 +562,12 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
           <button class="btn sm" id="libPrev" type="button" aria-label="Previous image">‹ Prev</button>
           <span class="lib-pos" id="libPos"></span>
           <button class="btn sm" id="libNext" type="button" aria-label="Next image">Next ›</button>
-          <button class="btn sm" id="libToggle" type="button" aria-expanded="true">Hide list</button>
+          <label class="lib-auto" title="After you pick an image from the list, shrink the list to one row so the layout below is easy to scroll to"><input type="checkbox" id="libAuto"> Auto-minimize</label>
+          <span class="lib-win" role="group" aria-label="List size">
+            <button class="lib-wbtn" id="libMin" type="button" title="Minimize list to one row" aria-label="Minimize list">&#8211;</button>
+            <button class="lib-wbtn hidden" id="libNorm" type="button" title="Restore list to normal size" aria-label="Restore list to normal size">&#10064;</button>
+            <button class="lib-wbtn" id="libMax" type="button" title="Maximize list (Esc to restore)" aria-label="Maximize list">&#9633;</button>
+          </span>
         </div>
       </div>
       <div class="lib-body" id="libBody">
@@ -588,9 +599,11 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
           <button class="btn sm" id="libDir" type="button">↑ Asc</button>
           <button class="btn sm" id="libSelShown" type="button" title="Tick every image currently shown">Select shown</button>
           <button class="btn sm" id="libSelClear" type="button" disabled>Clear</button>
+          <button class="btn sm" id="libFit" type="button" aria-pressed="true" title="Stretch the columns to the window width. A column you resize by hand keeps its width; double-click its edge to release it.">Fit width</button>
           <span class="lib-selinfo" id="libSelInfo" aria-live="polite"></span>
         </div>
         <div class="lib-list" id="libList" role="listbox" aria-label="Disk images"></div>
+        <div class="lib-grip" id="libGrip" role="separator" aria-orientation="horizontal" aria-label="Resize the image list" tabindex="0" title="Drag to resize the list (double-click to reset, Up/Down keys also work)"></div>
       </div>
     </section>
     
@@ -1322,6 +1335,47 @@ function vzStdDskFor(flat,info,corrected){
 /* ---------- container unwrapping (2IMG, ATR, XFD, MSA, Disk Copy 4.2) ---------- */
 function unwrap(ab,name){
   const b=new Uint8Array(ab),ext=extOf(name);
+  /* ALADIN (the Macintosh emulator for the Atari ST) disks: an ordinary Atari ST floppy whose cylinder 0 holds a TOS boot sector (BRA.S, here printing "insert the ALADIN start disk") and
+     whose later cylinders hold a complete Macintosh volume (MFS, or HFS) laid out as one run of 512-byte sectors. The Macintosh master directory block sits two sectors into that volume, so it
+     is found at sector (cylinder * 2 * sectors-per-track + 2). The volume is cut out and decoded as a Macintosh disk; the Atari part is reported in the boot rows. */
+  if(b.length>=512*720&&b.length%512===0&&b[0]===0x60){
+    const n=b.length/512,w16=o=>(b[o]<<8)|b[o+1],w32=o=>((b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3])>>>0;
+    /* The boot sector's BPB gives the sectors per track the emulator really uses. A disk formatted with more sectors than that (an 800 KB, 10-sector Atari disk carrying a 9-sector-per-track
+       Macintosh volume) leaves the extra sector(s) of every track unused, so the volume's sector i lives on track i div L at sector i mod L, not at a contiguous run. */
+    const bpbSpt=b[24]|(b[25]<<8);
+    let hit=null;
+    for(const P of [10,9,11,8]){
+      if(hit)break;
+      const L=(bpbSpt>=8&&bpbSpt<P)?bpbSpt:P,tracks=Math.floor(n/P);
+      for(let k=1;k<=3&&!hit;k++){
+        const base=k*2*P,o=(base+2)*512;if(o+512>b.length||L<3)continue;
+        const sig=w16(o);if(sig!==0xD2D7&&sig!==0x4244)continue;
+        const nal=w16(o+18),alsz=w32(o+20),alst=w16(o+28);
+        if(!nal||alsz<512||alsz%512||alsz>131072||!alst)continue;
+        const avail=(tracks-2*k)*L;let vol=alst+Math.ceil(nal*alsz/512);
+        if(sig===0xD2D7){const dst=w16(o+14),dl=w16(o+16);if(!dl||dl>256||dst+dl>alst||vol>avail)continue}
+        else{vol=Math.min(vol+2,avail);if(vol<alst+Math.ceil(nal*alsz/512))continue}
+        const nl=Math.min(27,b[o+36]);let nm='';for(let i=0;i<nl;i++){const c=b[o+37+i];nm+=c>=32&&c<127?String.fromCharCode(c):'?'}
+        hit={P,L,base,vol,sig,nm,cyl:k};
+      }
+    }
+    if(hit){
+      let txt='';
+      {const e0=b.indexOf(27);if(e0>=0&&e0<512){const out=[];let seg='';const flush=()=>{if(seg.trim().length>=4)out.push(seg.trim());seg=''};
+        for(let i=e0;i<512;i++){const c=b[i];
+          if(c===27){flush();i+=(b[i+1]===0x59?3:1);continue}
+          if(c===0x81)seg+='ü';else if(c===0x84)seg+='ä';else if(c===0x94)seg+='ö';else if(c===0x9E)seg+='ß';else if(c>=32&&c<127)seg+=String.fromCharCode(c);else flush()}
+        flush();txt=out.join(' · ')}}
+      let isAl=/ALADIN/i.test(txt);if(!isAl){const h=String.fromCharCode.apply(null,Array.from(b.subarray(0,512*24)).map(c=>c>=32&&c<127?c:32));isAl=/ALADIN/.test(h)}
+      let sum=0;for(let i=0;i<512;i+=2)sum=(sum+((b[i]<<8)|b[i+1]))&0xFFFF;
+      const kind=hit.sig===0xD2D7?'MFS':'HFS',out=new Uint8Array(hit.vol*512);
+      for(let i=0;i<hit.vol;i++){const a=hit.base+Math.floor(i/hit.L)*hit.P+i%hit.L;out.set(b.subarray(a*512,a*512+512),i*512)}
+      const endAbs=hit.base+Math.ceil(hit.vol/hit.L)*hit.P;
+      return {ab:out.buffer,container:'ALADIN',
+        hint:{aladin:{spt:hit.L,phys:hit.P,base:hit.base,vol:hit.vol,total:n,kind,volName:hit.nm,named:isAl,bootExec:sum===0x1234,bootText:txt,tail:Math.max(0,n-endAbs)}},
+        note:(isAl?'ALADIN (Atari ST Macintosh emulator) disk: ':'Atari ST disk with an embedded Macintosh volume: ')+kind+' volume “'+hit.nm+'” found from cylinder '+hit.cyl+' (sector '+hit.base+', '+hit.L+' of '+hit.P+' sectors/track used); the Atari boot sector and cylinder 0 are not shown'};
+    }
+  }
   if(b.length>=64&&b[0]===0x32&&b[1]===0x49&&b[2]===0x4d&&b[3]===0x47){
     const hdrLen=le16(b,8)||64,fmtId=b[12]|(b[13]<<8),off=(b[24]|(b[25]<<8)|(b[26]<<16)|(b[27]<<24))>>>0;
     let len=(b[28]|(b[29]<<8)|(b[30]<<16)|(b[31]<<24))>>>0;
@@ -2558,6 +2612,486 @@ function decodeOds1(bytes){
     boot,bootFacts,bootLabel:'File header',bootNote:'ODS-1 has no boot record here; a representative file-header summary is shown.',
     alloc:{free:0,used:Math.min(N,presentBlocks+headerImg.size),reserved:0,bad:0},allocNote:'Free-space bitmap (BITMAP.SYS) is not interpreted.'+missingNote,
     hasDates:true,fileEntries:entries,idLabel:'First sector (LBA)',kindLabel:'Type',lbaLabel:l=>'image sector '+l});
+}
+
+/* ---------- Files-11 ODS-2 (VAX/VMS, MicroVAX RX33 / RX23 floppies, VAXELN) ---------- */
+/* Home block at LBN 1 carries "DECFILE11B" at byte 496 (volume name at 472, owner at 484). INDEXF.SYS holds one 512-byte file header per file number n at
+   index-file VBN (IBMAPVBN + IBMAPSIZE + n - 1); header +0 IDOFF, +1 MPOFF (words), +8 FID, +20 record attributes (rtype/rattrib/rsize, HIBLK/EFBLK word-swapped, FFBYTE),
+   +52 file characteristics, +58 map words in use. Ident area: 20-byte name, version, creation date (VMS 64-bit time, 100 ns since 1858-11-17).
+   Retrieval pointers (format in the top 2 bits): 0 = placement (1 word), 1 = 2 words (6-bit high LBN, 8-bit count), 2 = 3 words (14-bit count, 32-bit LBN),
+   3 = 4 words (30-bit count, 32-bit LBN). Directory files (MFD = file 4) are 512-byte blocks of records: size, version limit, flags, name length, name, then
+   8-byte entries (version, file id). One file is listed once per version. */
+function decodeOds2(bytes){
+  const len=bytes.length;
+  if(len%512||len<51200||len>512*1024*1024)return null;
+  const N=len/512,H=512;
+  const asc=(o,n)=>{let s='';for(let i=0;i<n;i++){const c=bytes[o+i];s+=(c>=32&&c<127)?String.fromCharCode(c):' '}return s};
+  if(asc(H+496,10)!=='DECFILE11B')return null;
+  const u32=o=>((bytes[o]|(bytes[o+1]<<8)|(bytes[o+2]<<16)|(bytes[o+3]<<24))>>>0);
+  if(u32(H)!==1)return null;
+  const strucLev=le16(bytes,H+12),cluster=Math.max(1,le16(bytes,H+14)),ibmapVbn=le16(bytes,H+22),ibmapLbn=u32(H+24),maxFiles=u32(H+28),ibmapSize=le16(bytes,H+32),resFiles=le16(bytes,H+34);
+  if((strucLev>>8)!==2||ibmapLbn+ibmapSize>=N||!ibmapSize)return null;
+  const hdrSum=o=>{let s=0;for(let k=0;k<255;k++)s=(s+le16(bytes,o+2*k))&0xffff;return s===le16(bytes,o+510)};
+  const mapOf=o=>{
+    const ptrs=[];let p=o+bytes[o+1]*2;const end=Math.min(o+510,p+bytes[o+58]*2);
+    while(p+2<=end){
+      const w=le16(bytes,p),f=w>>14;
+      if(f===0){p+=2;continue}
+      let cnt,lbn;
+      if(f===1){if(p+4>end)break;cnt=(w&0xff)+1;lbn=(((w>>8)&0x3f)<<16)|le16(bytes,p+2);p+=4}
+      else if(f===2){if(p+6>end)break;cnt=(w&0x3fff)+1;lbn=(le16(bytes,p+2)|(le16(bytes,p+4)<<16))>>>0;p+=6}
+      else{if(p+8>end)break;cnt=(((w&0x3fff)*65536)+le16(bytes,p+2))+1;lbn=(le16(bytes,p+4)|(le16(bytes,p+6)<<16))>>>0;p+=8}
+      ptrs.push({lbn,cnt});
+    }
+    return ptrs;
+  };
+  const h0=(ibmapLbn+ibmapSize)*512;
+  if(le16(bytes,h0+8)!==1||bytes[h0+1]<=bytes[h0]||bytes[h0+1]>200)return null;
+  const idxMap=mapOf(h0);
+  if(!idxMap.length)return null;
+  const vbn2lbn=(m,v)=>{for(const r of m){if(v<=r.cnt)return r.lbn+v-1;v-=r.cnt}return -1};
+  const hdrLbn=n=>vbn2lbn(idxMap,ibmapVbn+ibmapSize+n-1);
+  const vmsDate=(o)=>{
+    if(o+8>len)return '';
+    const lo=u32(o),hi=u32(o+4);if(!lo&&!hi)return '';
+    const ms=(hi*4294967296+lo)/10000-3506716800000; /* 1858-11-17 -> 1970-01-01 in ms */
+    if(!isFinite(ms)||ms<-2.2e12||ms>4.1e12)return '';
+    return new Date(ms).toISOString().slice(0,16).replace('T',' ');
+  };
+  const BADEXT=/^(OBJ|EXE|OLB|MLB|TLB|STB|SYS|DIR|TSK|BIN|LIB|ILB|DSF|PCA|ANL|EDT|JNL|TPU|DCX|ZIP)$/;
+  const info=n=>{
+    const lb=hdrLbn(n);if(lb<0||lb>=N)return null;
+    const o=lb*512;
+    if(le16(bytes,o+8)!==n)return null;
+    const idof=bytes[o]*2,mpof=bytes[o+1];
+    if(idof<40||mpof<=bytes[o]||mpof>200)return null;
+    let name='';for(let i=0;i<20;i++){const c=bytes[o+idof+i];if(c)name+=String.fromCharCode(c)}
+    name=name.replace(/\s+$/,'');
+    const rtype=bytes[o+20]&15,rattr=bytes[o+21],rsize=le16(bytes,o+22);
+    const hib=((le16(bytes,o+24)<<16)|le16(bytes,o+26))>>>0,efb=((le16(bytes,o+28)<<16)|le16(bytes,o+30))>>>0,ffb=le16(bytes,o+32);
+    return {n,lbn:lb,o,name,ver:le16(bytes,o+idof+20),created:vmsDate(o+idof+22),revised:vmsDate(o+idof+30),rtype,org:bytes[o+20]>>4,rattr,rsize,vfc:bytes[o+35]||2,hib,efb,ffb,fchar:u32(o+52),
+      uic:u32(o+60),map:mapOf(o),ok:hdrSum(o)};
+  };
+  const sizeOf=f=>f.efb>0?Math.max(0,(f.efb-1)*512+(f.ffb>512?0:f.ffb)):0;
+  const lbnsOf=f=>{const a=[];for(const r of f.map)for(let k=0;k<r.cnt&&a.length<N;k++)a.push(r.lbn+k);return a};
+  const rawBytes=(f,limit)=>{
+    const size=sizeOf(f),want=limit===undefined?size:Math.min(size,Math.max(0,limit)),out=new Uint8Array(want);let w=0;
+    for(const r of f.map){
+      if(w>=want)break;
+      const take=Math.min(r.cnt*512,want-w);
+      if(r.lbn*512+take>len)throw Error('A data extent points outside the image.');
+      out.set(bytes.subarray(r.lbn*512,r.lbn*512+take),w);w+=take;
+    }
+    return out;
+  };
+  const recordsText=(buf,f)=>{
+    const parts=[];let tot=0;
+    const push=u=>{parts.push(u);tot+=u.length+2};
+    const rt=f.rtype;
+    if(rt===1){const rs=f.rsize||512;for(let p=0;p+rs<=buf.length;p+=rs)push(buf.subarray(p,p+rs))}
+    else if(rt===2||rt===3){
+      for(let p=0;p+2<=buf.length;){
+        const L=le16(buf,p);
+        if(L===0xffff){p=(Math.floor(p/512)+1)*512;continue}
+        if(p+2+L>buf.length){push(buf.subarray(p+2));break}
+        const rec=buf.subarray(p+2,p+2+L);
+        push(rt===3?rec.subarray(Math.min(f.vfc,L)):rec);
+        p+=2+L+(L&1);
+      }
+    }else return buf;
+    const out=new Uint8Array(tot);let w=0;
+    for(const q of parts){out.set(q,w);w+=q.length;out[w++]=13;out[w++]=10}
+    return out.subarray(0,w);
+  };
+  const isRecFmt=f=>f.rtype===2||f.rtype===3||(f.rtype===1&&(f.rattr&2)!==0);
+  const looksText=u=>{
+    const n=Math.min(u.length,4096);if(!n)return false;
+    let ok=0;for(let i=0;i<n;i++){const c=u[i];if((c>=32&&c<127)||c===9||c===10||c===12||c===13||c===27||c>=160)ok++}
+    return ok/n>=0.92;
+  };
+  /* directory contents: [{name, ver, fn}] */
+  const readDir=(f)=>{
+    const data=rawBytes(f,Math.max(sizeOf(f),f.efb*512)),ents=[];
+    for(let b=0;b*512+512<=data.length;b++){
+      const o=b*512;let p=0;
+      while(p+8<=512){
+        const rs=le16(data,o+p);
+        if(rs===0xffff||rs<6||p+2+rs>512)break;
+        const nc=data[o+p+5];if(!nc||6+nc>rs+2)break;
+        let nm='';for(let i=0;i<nc;i++)nm+=String.fromCharCode(data[o+p+6+i]);
+        let q=p+6+nc+(nc&1);
+        for(;q+8<=p+2+rs;q+=8)ents.push({name:nm,ver:le16(data,o+q),fn:le16(data,o+q+2)});
+        p+=2+rs;
+      }
+    }
+    return ents;
+  };
+  const entries=[],hdrSec=new Set(),dirSec=new Set(),dataSec=new Set();
+  let nFiles=0,nDirs=0,badHdr=0,badDir=0;
+  const seenDir=new Set(),seenFile=new Set();
+  const mfd=info(4);
+  if(!mfd||!(mfd.fchar&0x2000))return null;
+  const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0)&255);
+  const addDir=(path,f,uicTxt)=>{
+    const chain=lbnsOf(f);for(const c of chain)dirSec.add(c);
+    entries.push({name:path.split('/').pop(),path,size:0,directory:true,deleted:false,cluster:chain.length?chain[0]:f.lbn,chain:[],kind:'Directory'+(uicTxt?' '+uicTxt:''),modified:f.created,created:f.created,reader:null,exportName:path,note:'',fileNumber:f.n});
+    nDirs++;
+  };
+  const addFile=(path,f)=>{
+    const chain=lbnsOf(f),size=sizeOf(f);
+    for(const c of chain)dataSec.add(c);
+    const ext=((/\.([^.;]*)$/.exec(f.name)||[])[1]||'').toUpperCase();
+    let reader=lim=>rawBytes(f,lim),kind='file',note='';
+    const have=chain.length*512;
+    if(have<size)note='Only '+fmtN(have)+' of '+fmtN(size)+' bytes are allocated by the file header.';
+    if(f.n<=resFiles&&f.n!==4)kind='system file';
+    else if(isRecFmt(f)&&!BADEXT.test(ext)){
+      let t=null;try{t=recordsText(rawBytes(f,8192),f)}catch(_){}
+      if(t&&looksText(t)){
+        kind=(f.rtype===3?'VFC':f.rtype===1?'fixed':'variable')+'-length text';
+        reader=lim=>{const u=recordsText(rawBytes(f),f);return lim===undefined?u:u.subarray(0,Math.max(0,lim))};
+      }else kind=f.rtype===1?'fixed-length records':'record file';
+    }else if(f.rtype===4||f.rtype===5||f.rtype===6)kind='stream file';
+    else if(BADEXT.test(ext))kind=ext==='OBJ'?'object':ext==='EXE'?'image':ext==='OLB'||ext==='TLB'||ext==='MLB'?'library':'binary';
+    entries.push({name:path.split('/').pop(),path,size,directory:false,deleted:false,cluster:chain.length?chain[0]:f.lbn,chain,kind,modified:f.revised||f.created,created:f.created,reader,
+      exportName:path.split('/').pop().replace(/;(\d+)$/,'_v$1'),note:note+(f.ok?'':(note?' ':'')+'File header checksum mismatch.'),fileNumber:f.n});
+    nFiles++;
+  };
+  const uicName=f=>'['+(f.uic>>>16).toString(8)+','+(f.uic&0xffff).toString(8)+']';
+  const walk=(f,path,depth)=>{
+    if(seenDir.has(f.n)||depth>8)return;
+    seenDir.add(f.n);
+    let ents;try{ents=readDir(f)}catch(_){badDir++;return}
+    ents.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:b.ver-a.ver);
+    for(const e of ents){
+      const c=info(e.fn);
+      if(!c){badHdr++;continue}
+      hdrSec.add(c.lbn);
+      if((c.fchar&0x2000)&&/\.DIR$/.test(e.name)){
+        const dn=e.name.replace(/\.DIR$/,'');
+        const p=path?path+'/'+dn:dn;
+        if(!seenDir.has(c.n)){addDir(p,c,'');walk(c,p,depth+1)}
+        continue;
+      }
+      const key=path+'/'+e.name+';'+e.ver+'/'+c.n;if(seenFile.has(key))continue;seenFile.add(key);
+      addFile((path?path+'/':'')+e.name+';'+e.ver,c);
+    }
+  };
+  hdrSec.add(mfd.lbn);hdrSec.add(h0/512);
+  addDir('000000',mfd,'(master file directory)');
+  walk(mfd,'000000',0);
+  /* files named by headers but not by any directory (unlinked, e.g. after DELETE of the directory entry): count only */
+  for(let n=1;n<=Math.min(maxFiles,4096);n++){
+    const lb=hdrLbn(n);if(lb<0||lb>=N)break;
+    if(bytes[lb*512]===0&&bytes[lb*512+1]===0)continue;
+    if(le16(bytes,lb*512+8)!==n)continue;
+    hdrSec.add(lb);
+  }
+  /* storage bitmap: BITMAP.SYS block 1 is the storage control block, the following blocks hold one bit per cluster (1 = free) */
+  let freeSecs=null,bmNote='';
+  try{
+    const bm=info(2);
+    if(bm&&bm.map.length){
+      const data=rawBytes(bm,Math.max(sizeOf(bm),bm.map.reduce((s,r)=>s+r.cnt,0)*512)),nCl=Math.floor(N/cluster);
+      let free=0;
+      for(let c=0;c<nCl;c++){const bi=512*8*0+c,by=512+(bi>>3);if(by<data.length&&(data[by]>>(bi&7))&1)free++}
+      freeSecs=free*cluster;
+    }
+  }catch(e){bmNote=' The storage bitmap could not be read.'}
+  const hdrLbls=new Set();for(let n=1;n<=Math.min(maxFiles,4096);n++){const lb=hdrLbn(n);if(lb>=0&&lb<N&&hdrSec.has(lb))hdrLbls.add(lb)}
+  const bootSet=new Set([0,1]);
+  if(u32(H+4)<N)bootSet.add(u32(H+4));
+  if(u32(H+8)<N)bootSet.add(u32(H+8));
+  for(let k=0;k<ibmapSize;k++)bootSet.add(ibmapLbn+k);
+  const volName=asc(H+472,12).trim(),owner=asc(H+484,12).trim(),fmtName=asc(H+496,12).trim();
+  const created=vmsDate(H+60);
+  const bootMsg=(()=>{let t='';for(let i=0;i<512;i++){const c=bytes[i];t+=(c>=32&&c<127)?String.fromCharCode(c):'\0'}const m=t.split('\0').filter(x=>x.replace(/\s+/g,' ').trim().length>=12).map(x=>x.replace(/\s+/g,' ').trim());return m[0]||''})();
+  const GEO=[[2400,2,15,'RX33 1.2 MB'],[1440,2,9,'RX23 720 KB'],[2880,2,18,'RX26 1.44 MB'],[800,1,10,'RX50 400 KB'],[1600,2,10,'RX50 800 KB (double-sided)'],[2048,1,16,'RX02/RX01-style'],[512,1,8,'']];
+  const g=GEO.find(x=>x[0]===N);
+  let heads=g?g[1]:1,spt=g?g[2]:([10,15,9,18,16,8,26].find(x=>N%x===0)||N);
+  const cyl=Math.ceil(N/(spt*heads));
+  const geo=makeGeo({order:uniformOrder(cyl,heads,spt,false),label:'Files-11 ODS-2 · '+(g&&g[3]?g[3]+' · ':'')+cyl+' cylinders × '+heads+' head(s) × '+spt+' sectors',badge:'FILES-11 ODS-2',hub:'CYL / SECTOR',
+    facts:[['Format','Files-11 ODS-2'],['Medium',g&&g[3]?g[3]:'—'],['Geometry',cyl+' × '+heads+' × '+spt+' (512-byte sectors)']],note:'Logical block numbers (LBN) equal image sector numbers.',locFmt:p=>'Cyl '+p.cylinder+' · Head '+p.head+' · Sector '+(p.sector)});
+  const regions=regionsFrom(N,[{name:'Boot block / home blocks / index bitmap',kind:'boot',lbas:bootSet},{name:'File headers (INDEXF.SYS)',kind:'root',lbas:hdrLbls},{name:'Directory data',kind:'fat',lbas:dirSec}],'File data / free');
+  const usedSecs=freeSecs===null?dataSec.size+dirSec.size:N-freeSecs;
+  const boot=[['—','Filesystem','Files-11 ODS-2 (VAX/VMS, "'+fmtName+'")'],['0x1F0','Format name',fmtName],['0x1D8','Volume name',volName||'(blank)'],['0x1E4','Volume owner',owner||'—'],['—','Structure level',(strucLev>>8)+'.'+(strucLev&255)],
+    ['—','Cluster factor',String(cluster)],['—','Maximum files',fmtN(maxFiles)],['—','Home block / alternate',u32(H)+' / '+u32(H+4)],['—','Index bitmap LBN',String(ibmapLbn)],['—','Volume created',created||'—'],
+    ['—','Files / directories',fmtN(nFiles)+' / '+fmtN(nDirs)]];
+  if(bootMsg)boot.push(['0x000','Boot block text',bootMsg]);
+  if(badHdr||badDir)boot.push(['—','Directory problems',fmtN(badHdr)+' entries without a readable header, '+fmtN(badDir)+' unreadable directories']);
+  return baseDisk({fsType:'FILES11_ODS2',formatLabel:'Files-11 ODS-2 · '+(volName||'volume')+' · '+sizeStr(len)+' · read-only',name:volName||'Files-11 ODS-2 volume',volLabel:volName,bps:512,total:N,actualSectors:N,usable:N,spt,heads,geo,regions,hasDates:true,
+    boot,bootFacts:[['Filesystem','Files-11 ODS-2 (VAX/VMS)'],['Volume',volName||'(blank)'],['Owner',owner||'—'],['Files',fmtN(nFiles)],['Created',created||'—']],bootLabel:'Boot block (LBN 0)',
+    bootNote:'ODS-2 keeps a boot block at LBN 0 and the home block at LBN 1 (with an alternate copy). '+(bootMsg?'This disk\'s boot block only prints "'+bootMsg+'".':''),
+    alloc:{free:freeSecs===null?0:freeSecs,used:Math.max(0,usedSecs),reserved:0,bad:0},allocNote:(freeSecs===null?'Free space could not be determined.':'Free space comes from BITMAP.SYS (one bit per cluster).')+bmNote,
+    fileEntries:entries,idLabel:'First sector (LBN)',kindLabel:'Type',lbaLabel:l=>'LBN '+l});
+}
+
+/* ---------- Amiga Quarterback backup disks (V4.x "QB" and v5/v6 "Qb") ---------- */
+/* Quarterback (Central Coast Software) wrote hard-disk backups to a series of floppies. The disks carry no AmigaDOS filesystem. Layout of the V4.x "QB" format
+   (reverse-engineered by keithgh1/AmigaQB_extract against the original source):
+     header, 14 bytes on every disk: "QB" + two ASCII digits (disk number), disk number (byte), wrap flag, backup date (u32, days since 1978-01-01), time (u32, minutes)
+     disk 1 only: catalog = root count (u16), then entries: size u32, date u16, time u16, ticks u16, children u16, protection u8, flags u8 (0x80 = folder), NUL-terminated name
+                  (<=30) and comment (<=80); folders are followed by their children (depth-first). File data follows the catalog.
+     file data: the files' bytes laid end to end in catalog order (no markers), continuing across disks after each later disk's 14-byte header
+     last disk: a backup copy of the catalog, tagged "QBc2", right after the data.
+   A single disk therefore has real names only when it holds the catalog (first or last disk); a middle disk is carved by recognising IFF FORM chunks. The newer "Qb"
+   format (v5/v6) has an encrypted catalog and LZW-compressed files; those disks are only identified here (restore them with amigaqb_extract.py). */
+function decodeQuarterback(bytes){
+  const len=bytes.length,SEC=512,DISK=901120;
+  if(len!==DISK||bytes[0]!==0x51)return null;
+  const modern=bytes[1]===0x62;
+  if(!modern&&bytes[1]!==0x42)return null;
+  const diskNum=bytes[4],days=be32(bytes,6),mins=be32(bytes,10),seq=String.fromCharCode(bytes[2],bytes[3]);
+  if(!diskNum||diskNum>99||days<1500||days>9500||mins>1440)return null;
+  if(!modern&&(!/^\d\d$/.test(seq)||parseInt(seq,10)!==diskNum))return null;
+  const amiDate=(d,m)=>{const t=new Date(Date.UTC(1978,0,1+d,0,m));return dateStr(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate(),t.getUTCHours(),t.getUTCMinutes())};
+  const setDate=amiDate(days,mins),total=len/SEC,tagTxt=modern?'Qb'+seq:'QB'+seq;
+  const sectorsOf=(a,b)=>{const s=[];for(let i=Math.floor(a/SEC);i<=Math.floor((b-1)/SEC)&&i<total;i++)s.push(i);return s};
+  const fmt=n=>n.toLocaleString('en-US');
+  const geo=makeGeo({order:uniformOrder(80,2,11,false),label:'Amiga DD · 80 cylinders × 2 heads × 11 sectors',badge:'AMIGA QUARTERBACK · DISK '+diskNum,hub:'CYL / SECTOR',
+    facts:[['Format','Amiga double density (raw sector image)'],['Cylinders',80],['Heads',2],['Sectors per track',11]],note:'Sectors are in track order, side 0 then side 1 of each cylinder.',locFmt:p=>'Cyl '+p.cylinder+' · Head '+p.head+' · Sector '+(p.sector-1)});
+  const common={bps:SEC,total,actualSectors:total,usable:total,spt:11,heads:2,geo,volLabel:tagTxt,idLabel:'First sector',kindLabel:'Type',lbaLabel:l=>'sector '+l,hasDates:true};
+  if(modern){
+    return baseDisk(Object.assign({},common,{fsType:'QUARTERBACK',formatLabel:'Quarterback v5/v6 backup · disk '+diskNum+' · '+sizeStr(len)+' · identified only',name:'Quarterback backup disk '+diskNum,
+      regions:regionsFrom(total,[{name:'Quarterback header',kind:'boot',lbas:new Set([0])}],'Backup data'),
+      boot:[['0x000','Disk header','"'+tagTxt+'" — Quarterback v5/v6 backup disk'],['—','Filesystem','None — raw backup stream'],['0x004','Disk number in set',String(diskNum)],['0x006','Backup date',setDate],
+        ['—','Contents','Encrypted catalog and LZW-compressed files: not listed here. Restore the whole set with amigaqb_extract.py.']],
+      bootFacts:[['Type','Quarterback v5/v6 backup disk'],['Disk number',String(diskNum)],['Backup date',setDate]],bootLabel:'Disk header',bootNote:'This is one floppy of a Quarterback backup set, not an AmigaDOS disk.',
+      alloc:{free:0,used:total,reserved:0,bad:0},allocNote:'Backup disks are written full.',fileEntries:[]}));
+  }
+  /* ----- catalog parsing (port of parse_antique_catalog) ----- */
+  const qbCatalog=base=>{
+    if(base+16>len)return null;
+    const root=be16(bytes,base+14);
+    if(!root||root>6000)return null;
+    let off=base+16;const out=[];
+    const cstr=lim=>{let e=off;const stop=Math.min(len,off+lim+1);while(e<stop&&bytes[e]!==0)e++;let s='';for(let i=off;i<e;i++)s+=String.fromCharCode(bytes[i]);off=e<len?e+1:len;return s};
+    const level=(n,path,depth)=>{
+      if(depth>32)return false;
+      for(let i=0;i<n;i++){
+        if(off+14>len||out.length>=20000)return false;
+        const size=be32(bytes,off),date=be16(bytes,off+4),time=be16(bytes,off+6),kids=be16(bytes,off+10),flags=bytes[off+13];
+        off+=14;
+        const nm=cstr(30);cstr(80);
+        if(!nm||/[\x00-\x1f\x7f]/.test(nm)||date>9500||time>1440)return false;
+        const isdir=!!(flags&0x80),full=path?path+'/'+segName(nm):segName(nm);
+        out.push({size,date,time,kids,flags,name:nm,path:full,parent:path,isdir});
+        if(isdir&&kids>0&&!level(kids,full,depth+1))return false;
+      }
+      return true;
+    };
+    const ok=level(root,'',0);
+    return ok&&out.length?{entries:out,base,end:off,files:out.filter(e=>!e.isdir),dirs:out.filter(e=>e.isdir)}:null;
+  };
+  let primary=null,backup=null,qbc2=-1;
+  if(diskNum===1)primary=qbCatalog(0);
+  for(let i=14;i+4<=len;i++)if(bytes[i]===0x51&&bytes[i+1]===0x42&&bytes[i+2]===0x63&&bytes[i+3]===0x32){const c=qbCatalog(i);if(c){backup=c;qbc2=i;break}}
+  /* end of the file data on this disk: the backup catalog if there is one (minus zero padding), else the end of the disk */
+  let dataEnd=qbc2>=0?qbc2:len;
+  if(qbc2>=0)while(dataEnd>14&&!bytes[dataEnd-1])dataEnd--;
+  const entries=[],fileSec=new Set(),catSec=new Set(),otherSec=new Set();
+  const mk=(name,off,n,kind,note,mod,exp)=>({name,path:name,size:n,directory:false,deleted:false,cluster:Math.floor(off/SEC),chain:sectorsOf(off,off+n),kind,modified:mod||'',reader:segReader(bytes,[{off,len:n}],n),exportName:exp||name,note:note||'',fileNumber:0});
+  const rows=[],facts=[];
+  let mode='',alignNote='';
+  const cat=primary||backup;
+  /* ----- catalog-aligned listing: the catalog gives the real names, and the stream position of each file gives its offset on this disk ----- */
+  let win=null; // {L0,W0,W1,phys}: stream coordinates covered by this disk, and the file-data start on disk
+  if(cat){
+    const S=cat.files.reduce((s,e)=>s+e.size,0),ds1=cat.end-cat.base,DATA=DISK-14;
+    if(primary){win={W0:0,W1:Math.min(len-primary.end,S),phys:primary.end,exact:true}}
+    else if(diskNum>=2){
+      const L0=(DISK-ds1)+(diskNum-2)*DATA,expectEnd=14+S-L0,drift=expectEnd-dataEnd;
+      if(S>=L0&&Math.abs(drift)<=1024){win={W0:L0,W1:L0+(dataEnd-14),phys:14-L0,exact:Math.abs(drift)===0};if(drift)alignNote='the catalog total differs from the data on this disk by '+drift+' bytes'}
+      else alignNote='the backup catalog does not line up with the data on this disk (set may be incomplete or from a different backup) — files are not named';
+    }
+    if(win){
+      mode='catalog';
+      let pos=0;const vis=[];
+      for(const f of cat.files){
+        const p0=pos,p1=pos+f.size;pos=p1;
+        if(f.size===0){if(!primary)continue}else if(p1<=win.W0||p0>=win.W1)continue;
+        const a=Math.max(p0,win.W0),b=Math.min(p1,win.W1);
+        vis.push({f,p0,p1,a,b});
+      }
+      const dirsNeeded=new Set();
+      if(primary)for(const d of cat.dirs)dirsNeeded.add(d.path);
+      for(const v of vis){let p=v.f.parent;while(p){dirsNeeded.add(p);const i=p.lastIndexOf('/');p=i<0?'':p.slice(0,i)}}
+      for(const d of cat.dirs)if(dirsNeeded.has(d.path))entries.push({name:d.name,path:d.path,size:0,directory:true,cluster:0,chain:[],modified:amiDate(d.date,d.time),kind:'Folder'});
+      let early=0,late=0;
+      for(const v of vis){
+        const {f}=v,sOff=v.a+win.phys,n=v.b-v.a,before=v.p0<win.W0,after=v.p1>win.W1;
+        if(before)early++;if(after)late++;
+        const notes=[];
+        if(before)notes.push('starts on an earlier disk — only the last '+fmt(n)+' of '+fmt(f.size)+' bytes are here');
+        else if(after)notes.push('continues on the next disk — '+fmt(n)+' of '+fmt(f.size)+' bytes are here');
+        else notes.push(fmt(f.size)+' bytes at offset '+fmt(sOff));
+        for(const s of sectorsOf(sOff,sOff+n))fileSec.add(s);
+        entries.push(mk(f.name,sOff,n,before||after?'partial file':'file',notes.join('; '),amiDate(f.date,f.time),before?f.name+'.tail':f.name));
+        entries[entries.length-1].path=f.path;
+      }
+      rows.push(['—','Files with data on this disk',fmt(vis.length)+' of '+fmt(cat.files.length)+' in the set'+(early?' · '+early+' start on an earlier disk':'')+(late?' · '+late+' continue on the next disk':'')]);
+      if(alignNote)rows.push(['—','Alignment',alignNote]);
+    }
+  }
+  /* catalog sectors and a readable listing of the whole backup */
+  if(primary){for(const s of sectorsOf(0,primary.end))catSec.add(s)}
+  if(backup){for(const s of sectorsOf(qbc2,Math.min(len,backup.end)))catSec.add(s)}
+  if(cat){
+    const lines=['Quarterback backup catalog ('+(primary?'primary, disk 1':'backup copy "QBc2", disk '+diskNum)+')','Backup date: '+setDate,'',cat.files.length+' files, '+cat.dirs.length+' folders, '+fmt(cat.files.reduce((s,e)=>s+e.size,0))+' bytes','',
+      'Date              Size  Path'];
+    for(const e of cat.entries)lines.push((amiDate(e.date,e.time)+'  ').padEnd(18)+(e.isdir?'<dir>':String(e.size)).padStart(10)+'  '+e.path+(e.isdir?'/':''));
+    const txt=new TextEncoder().encode(lines.join('\n')+'\n');
+    const base=primary?primary.base:backup.base;
+    entries.unshift({name:'QB-catalog-listing.txt',path:'QB-catalog-listing.txt',size:txt.length,directory:false,deleted:false,cluster:Math.floor(base/SEC),chain:sectorsOf(base,Math.min(len,cat.end)),kind:'catalog listing (generated)',modified:setDate,
+      reader:lim=>lim===undefined?txt:txt.subarray(0,Math.max(0,lim)),exportName:'QB-catalog-listing.txt',note:'Text listing of the whole backup set, built from the '+(primary?'catalog on this disk':'backup catalog (QBc2) on this disk')+'. It is not a file stored on the disk.',fileNumber:0});
+  }
+  /* ----- no catalog (middle disks): carve IFF FORM chunks from the continuing byte stream ----- */
+  let nTrunc=0,nForms=0,head=0;const dims=new Map();
+  if(!mode){
+    mode='carve';
+    const tag4=o=>String.fromCharCode(bytes[o],bytes[o+1],bytes[o+2],bytes[o+3]);
+    const forms=[];
+    for(let o=14;o+12<=dataEnd;o++){
+      if(bytes[o]!==0x46||bytes[o+1]!==0x4f||bytes[o+2]!==0x52||bytes[o+3]!==0x4d)continue;
+      const ty=tag4(o+8);
+      if(!/^[A-Z0-9][A-Z0-9 ]{3}$/.test(ty))continue;
+      const ln=be32(bytes,o+4);
+      if(ln<12||ln>16*1024*1024)continue;
+      const declared=8+ln+(ln&1);
+      forms.push({off:o,declared,type:ty,len:Math.min(declared,dataEnd-o)});
+      o+=Math.min(declared,dataEnd-o)-1;
+    }
+    const info=f=>{
+      let w=0,h=0,pl=0,cmap=0,camg=0;
+      for(let p=f.off+12;p+8<=f.off+f.len;){
+        const id=tag4(p),cl=be32(bytes,p+4);
+        if(id==='BMHD'&&p+20<=len){w=be16(bytes,p+8);h=be16(bytes,p+10);pl=bytes[p+16]}
+        else if(id==='CMAP')cmap=cl/3;
+        else if(id==='CAMG')camg=be32(bytes,p+8);
+        else if(id==='BODY')break;
+        p+=8+cl+(cl&1);
+      }
+      return {w,h,pl,cmap,camg};
+    };
+    const addOther=(a,b,label,note)=>{
+      if(b-a<=0)return;
+      let nz=false;for(let i=a;i<b;i++)if(bytes[i]){nz=true;break}
+      if(!nz)return;
+      let e=b;while(e>a&&!bytes[e-1])e--;
+      for(const s of sectorsOf(a,e))otherSec.add(s);
+      entries.push(mk(label,a,e-a,'data block',(note?note+' · ':'')+fmt(e-a)+' bytes at offset '+fmt(a)+' (sector '+Math.floor(a/SEC)+')'));
+    };
+    const first=forms.length?forms[0].off:dataEnd;
+    head=first-14;
+    if(diskNum>1)addOther(14,first,'continued-from-disk-'+pad2(diskNum-1)+'.bin','tail of a file that starts on disk '+(diskNum-1)+' (its beginning and name are on the earlier disk)');
+    else addOther(14,first,'data-start.bin','');
+    let nPic=0;
+    forms.forEach((f,i)=>{
+      const d=f.type==='ILBM'?info(f):null,trunc=f.len<f.declared;if(trunc)nTrunc++;nForms++;
+      const base=f.type==='ILBM'?'PIC':f.type==='8SVX'?'SND':f.type==='ANIM'?'ANIM':'FORM-'+f.type.trim();
+      const idx=f.type==='ILBM'?++nPic:i+1;
+      const nm=base+String(idx).padStart(3,'0')+'.iff';
+      for(const s of sectorsOf(f.off,f.off+f.len))fileSec.add(s);
+      if(d){const k=d.w+'×'+d.h;dims.set(k,(dims.get(k)||0)+1)}
+      entries.push(mk(nm,f.off,f.len,d?'IFF ILBM '+d.w+'×'+d.h+' · '+d.pl+' plane'+(d.pl===1?'':'s')+(d.cmap?' · '+d.cmap+' colours':''):'IFF '+f.type,
+        (d&&d.camg&0x8000?'Hires ':'')+(d&&d.camg&4?'interlaced ':'')+(d?'picture':'IFF '+f.type)+' at offset '+fmt(f.off)+(trunc?' — cut off by the end of this disk ('+fmt(f.len)+' of '+fmt(f.declared)+' bytes present; the rest is on disk '+(diskNum+1)+')':'')));
+      const next=i+1<forms.length?forms[i+1].off:dataEnd;
+      if(!trunc&&f.off+f.len<next)addOther(f.off+f.len,next,'data-after-'+nm.replace('.iff','')+'.bin','not an IFF picture');
+    });
+  }
+  let lastUsed=0;for(let i=total-1;i>=0;i--){let nz=false;for(let j=i*SEC;j<i*SEC+SEC;j++)if(bytes[j]){nz=true;break}if(nz){lastUsed=i;break}}
+  const regions=regionsFrom(total,[{name:'Quarterback header',kind:'boot',lbas:new Set([0])},{name:'Catalog',kind:'fat',lbas:catSec},{name:'Backup file data',kind:'root',lbas:fileSec},{name:'Other backup data',kind:'fat',lbas:otherSec}],'Backup data');
+  const name='Quarterback backup · disk '+diskNum;
+  const dimTxt=[...dims.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(x=>x[0]+' ('+x[1]+')').join(', ');
+  const nFileEntries=entries.filter(e=>!e.directory&&e.kind!=='data block'&&e.kind!=='catalog listing (generated)').length;
+  const boot=[['0x000','Disk header','"'+tagTxt+'" — Quarterback V4.x backup disk (not AmigaDOS: no "DOS" signature)'],['0x004','Disk number in set',String(diskNum)],['0x006','Backup date',setDate],['—','Filesystem','None — raw backup stream; file data starts at offset 14'],
+    ['—','Catalog',primary?'Primary catalog on this disk: '+fmt(primary.files.length)+' files, '+fmt(primary.dirs.length)+' folders'+(backup?' (and a backup copy)':''):backup?'Backup catalog ("QBc2") at offset '+fmt(qbc2)+': '+fmt(backup.files.length)+' files, '+fmt(backup.dirs.length)+' folders':'Not on this disk — it is stored on disk 1 and on the last disk of the set']];
+  if(mode==='carve'){
+    boot.push(['—','Files found',nForms?fmt(nForms)+' IFF files'+(dimTxt?' ('+dimTxt+')':''):'none recognised']);
+    if(diskNum>1&&head>0)boot.push(['—','Continued from disk '+(diskNum-1),fmt(head)+' bytes at the start belong to a file that begins on the previous disk']);
+    if(nTrunc)boot.push(['—','Continues on disk '+(diskNum+1),nTrunc+' file(s) run past the end of this disk']);
+    boot.push(['—','File names','Not stored on this disk. Combine it with disk 1 or the last disk of the set (amigaqb_extract.py) to restore the names and folders.']);
+  }else boot.push(...rows);
+  const bootFacts=[['Type','Quarterback V4.x backup disk'],['Disk number',String(diskNum)],['Backup date',setDate],['Catalog',primary?'primary (disk 1)':backup?'backup copy (QBc2)':'not on this disk']];
+  return baseDisk(Object.assign({},common,{fsType:'QUARTERBACK',formatLabel:name+' · '+setDate.slice(0,10)+' · no filesystem · '+fmt(nFileEntries)+' file'+(nFileEntries===1?'':'s')+' · read-only',name,regions,boot,bootFacts,bootLabel:'Quarterback disk header',
+    bootNote:'This floppy is one disk of a Quarterback backup set, not an AmigaDOS disk. Each disk starts with a 14-byte header (disk number and backup date); the files\' data is laid end to end across the set and the catalog with the names is on the first and last disk.',
+    alloc:{free:Math.max(0,total-lastUsed-1),used:lastUsed+1,reserved:0,bad:0},allocNote:'No filesystem: "used" is everything up to the last non-zero sector.',fileEntries:entries}));
+}
+
+/* ---------- Raw IFF picture disk (no filesystem): a data disk that holds FORM/ILBM pictures back to back ---------- */
+/* Seen on custom Amiga (non-DOS) data disks: the boot block carries a private tag instead of "DOS", there is no AmigaDOS root block, and the tracks
+   hold a header blob followed by IFF FORM...ILBM pictures laid end to end (a few bytes of zero padding between some of them). The pictures are
+   found by walking FORM chunks, so every picture can be exported as a normal .iff file; anything between pictures is listed as a data block. */
+function decodeIffDisk(bytes){
+  const len=bytes.length,SEC=512;
+  if(len%SEC||len<100*1024||len>8*1024*1024)return null;
+  const tag=(o,n)=>String.fromCharCode(bytes[o],bytes[o+1],bytes[o+2],bytes[o+3]);
+  if(tag(0)==='DOS\0'||/^DOS[\x00-\x07]/.test(tag(0)))return null;
+  const be32u=o=>(((bytes[o]<<24)|(bytes[o+1]<<16)|(bytes[o+2]<<8)|bytes[o+3])>>>0);
+  const forms=[];
+  for(let o=0;o+12<=len;o+=2){
+    if(bytes[o]!==0x46||bytes[o+1]!==0x4f||bytes[o+2]!==0x52||bytes[o+3]!==0x4d)continue;
+    if(tag(o+8)!=='ILBM')continue;
+    const ln=be32u(o+4);
+    if(ln<20||ln>16*1024*1024)continue;
+    forms.push({off:o,declared:8+ln+(ln&1)});
+    o+=Math.min(8+ln+(ln&1),len)-2;
+    if(o>=len)break;
+  }
+  if(forms.length<6)return null;
+  let covered=0;for(const f of forms){f.len=Math.min(f.declared,len-f.off);covered+=f.len}
+  if(covered<len*0.4)return null;
+  const info=f=>{
+    let w=0,h=0,pl=0,cmap=0,camg=0,body=0;
+    for(let p=f.off+12;p+8<=f.off+f.len;){
+      const id=tag(p),cl=be32u(p+4);
+      if(id==='BMHD'&&p+8+12<=len){w=(bytes[p+8]<<8)|bytes[p+9];h=(bytes[p+10]<<8)|bytes[p+11];pl=bytes[p+16]}
+      else if(id==='CMAP')cmap=cl/3;
+      else if(id==='CAMG')camg=be32u(p+8);
+      else if(id==='BODY'){body=cl;break}
+      p+=8+cl+(cl&1);
+    }
+    return {w,h,pl,cmap,camg,body};
+  };
+  const total=len/SEC,sectorsOf=(a,b)=>{const s=[];for(let i=Math.floor(a/SEC);i<=Math.floor((b-1)/SEC)&&i<total;i++)s.push(i);return s};
+  const mk=(name,off,n,kind,note,mod)=>({name,path:name,size:n,directory:false,deleted:false,cluster:Math.floor(off/SEC),chain:sectorsOf(off,off+n),kind,modified:'',reader:segReader(bytes,[{off,len:n}],n),exportName:name,note:note||'',fileNumber:mod||0});
+  const entries=[],picSec=new Set(),otherSec=new Set();
+  const addOther=(a,b,label)=>{
+    if(b-a<=0)return;
+    let nz=false;for(let i=a;i<b;i++)if(bytes[i]){nz=true;break}
+    if(!nz)return;
+    let e=b;while(e>a&&!bytes[e-1])e--;
+    for(const s of sectorsOf(a,e))otherSec.add(s);
+    entries.push(mk(label,a,e-a,'data block',(e-a).toLocaleString('en-US')+' bytes at offset '+a.toLocaleString('en-US')+' (sector '+Math.floor(a/SEC)+')'));
+  };
+  const tagTxt=/^[\x20-\x7e]{4}$/.test(tag(0))?tag(0):'';
+  addOther(0,forms[0].off,tagTxt?'header-'+tagTxt+'.bin':'header.bin');
+  let nTrunc=0,gapN=0;
+  forms.forEach((f,i)=>{
+    const d=info(f);
+    const trunc=f.len<f.declared;if(trunc)nTrunc++;
+    const nm='PIC'+String(i+1).padStart(3,'0')+'.iff';
+    for(const s of sectorsOf(f.off,f.off+f.len))picSec.add(s);
+    entries.push(mk(nm,f.off,f.len,'IFF ILBM '+d.w+'×'+d.h+' · '+d.pl+' plane'+(d.pl===1?'':'s')+(d.cmap?' · '+d.cmap+' colours':''),
+      (d.camg&0x8000?'Hires ':'')+(d.camg&4?'interlaced ':'')+'picture at offset '+f.off.toLocaleString('en-US')+(trunc?' — cut off by the end of the disk ('+f.len.toLocaleString('en-US')+' of '+f.declared.toLocaleString('en-US')+' bytes present; the rest is probably on the next disk)':'')));
+    const next=i+1<forms.length?forms[i+1].off:len;
+    if(!trunc&&f.off+f.len<next){gapN++;addOther(f.off+f.len,next,'data-after-'+nm.replace('.iff','')+'.bin')}
+  });
+  const cyl=Math.round(total/22),geo=(total===1760)?makeGeo({order:uniformOrder(80,2,11,false),label:'Amiga DD · 80 cylinders × 2 heads × 11 sectors',badge:'AMIGA 880K · NO FILESYSTEM',hub:'CYL / SECTOR',
+    facts:[['Format','Amiga double density (raw sector image)'],['Cylinders',80],['Heads',2],['Sectors per track',11]],note:'Sectors are in track order, side 0 then side 1 of each cylinder.',locFmt:p=>'Cyl '+p.cylinder+' · Head '+p.head+' · Sector '+(p.sector-1)}):undefined;
+  const regions=regionsFrom(total,[{name:'IFF pictures',kind:'root',lbas:picSec},{name:'Other data',kind:'fat',lbas:otherSec}],'Unused');
+  let lastUsed=0;for(let i=total-1;i>=0;i--){let nz=false;for(let j=i*SEC;j<i*SEC+SEC;j++)if(bytes[j]){nz=true;break}if(nz){lastUsed=i;break}}
+  const name=(tagTxt?'"'+tagTxt+'" ':'')+'IFF picture disk';
+  const sizeSum=forms.reduce((s,f)=>s+f.len,0);
+  const dims=new Map();for(const f of forms){const d=info(f),k=d.w+'×'+d.h;dims.set(k,(dims.get(k)||0)+1)}
+  const dimTxt=[...dims.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6).map(x=>x[0]+' ('+x[1]+')').join(', ');
+  return baseDisk({fsType:'IFF_PICTURES',formatLabel:name+' · no filesystem · '+forms.length+' pictures · read-only',name,volLabel:tagTxt,bps:SEC,total,actualSectors:total,usable:total,spt:geo?11:undefined,heads:geo?2:undefined,geo,regions,
+    boot:[['0x000','Boot block tag',tagTxt?'"'+tagTxt+'" (not AmigaDOS: no "DOS" signature)':'(none)'],['—','Filesystem','None — pictures stored back to back'],['—','IFF ILBM pictures',fmtN(forms.length)+' ('+fmtN(sizeSum)+' bytes)'],['—','Picture sizes',dimTxt],
+      ['—','Last non-zero sector',fmtN(lastUsed)+' of '+fmtN(total)],...(nTrunc?[['—','Truncated',nTrunc+' picture(s) run past the end of the disk']]:[])],
+    bootFacts:[['Type','IFF picture disk (no filesystem)'],['Boot tag',tagTxt||'—'],['Pictures',fmtN(forms.length)],['Sizes',dimTxt]],bootLabel:'Boot block / header',
+    bootNote:'This disk has no AmigaDOS or other filesystem. The tracks hold a header blob and then FORM/ILBM pictures back to back, so each picture is listed as a separate .iff file that can be viewed or exported.',
+    alloc:{free:Math.max(0,total-lastUsed-1),used:lastUsed+1,reserved:0,bad:0},allocNote:'No filesystem: "used" is everything up to the last non-zero sector.',
+    fileEntries:entries,idLabel:'First sector',kindLabel:'Type',lbaLabel:l=>'sector '+l});
 }
 
 /* ---------- Sharp MZ-800 / MZ-700 / MZ-1500 Disk BASIC (5.25" 2D: 40 tracks x 2 sides x 16 sectors x 256 B) ---------- */
@@ -4063,7 +4597,7 @@ function detect(bytes,name,hint){
       regions:[{name:'Image',start:0,sectors:total,kind:'data'}],boot:[['—','Recognised format',sn.label],['—','Note',sn.msg]],
       bootFacts:[['Recognised format',sn.label],['Status','Not decoded'],['Note',sn.msg]],bootLabel:'Image start',bootNote:sn.msg});
   }
-  const tries=[()=>decodeLinuxBoot(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
+  const tries=[()=>decodeLinuxBoot(bytes),()=>decodeOds2(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeQuarterback(bytes),()=>decodeIffDisk(bytes),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
   for(const t of tries){
     let r=null;
     try{r=t()}catch(err){r=null}
@@ -5026,6 +5560,16 @@ function decodeAll(src,best){
     let top=null,tv=0;for(const [k,v] of cnt)if(v>tv){tv=v;top=k}
     const seenT=new Set();
     for(const {s,t} of map.values())if(s.id!==undefined&&s.id!==top&&s.hOk&&!seenT.has(t.cyl)){seenT.add(t.cyl);anoms.push({cat:'id-mismatch',track:'C'+t.cyl+' H'+t.head,msg:'disk ID in sector headers differs from the rest of the disk'})}
+  }
+  /* An address field (ID) with no data field whose sector number never carries data anywhere on the disk, and lies outside the numbering that does (e.g. R=11 on a 9-sector disk), is
+     a leftover from an earlier format of the track, not a missing sector. It is kept in the layout (it is on the disk) but flagged so it is not counted or drawn as an error. */
+  if(kind==='ibm'){
+    const have=new Set();for(const tl of layout)for(const q of tl.sectors)if(q.hasData)have.add(q.r);
+    if(have.size){
+      const lo=Math.min(...have),hi=Math.max(...have),orph=new Set();let n=0,trk=0;
+      for(const tl of layout){let hit=false;for(const q of tl.sectors)if(!q.hasData&&q.idOk&&!have.has(q.r)&&(q.r<lo||q.r>hi)){q.orphan=true;orph.add(q.r);n++;hit=true}if(hit)trk++}
+      if(n)anoms.push({cat:'extra-sectors',track:'C0 H0',info:true,row:'Leftover address field',rowNote:'Sector number'+(orph.size>1?'s ':' ')+[...orph].sort((a,b)=>a-b).join(', ')+' appear'+(orph.size>1?'':'s')+' as an address field with no data field on '+trk+' track(s) ('+n+' in all). The disk holds sectors '+lo+'–'+hi+' with data, so '+(orph.size>1?'these are':'this is')+' a leftover from an earlier format of the track, not a missing sector. '+(orph.size>1?'They are':'It is')+' not part of the image and not counted as '+(n>1?'errors':'an error')+'.'});
+    }
   }
   return {map,anoms,layout};
 }
@@ -8445,7 +8989,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.2.16'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.2.17'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -8607,7 +9151,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     const single=!fromFolder&&items.length===1;
     const root=single?items[0].name:(fromFolder&&first.length>1?first[0]:(fromFolder?'Folder':'Selected files'));
     for(const it of items){let r=it.dir||'';if(fromFolder&&first.length>1){r=r===root?'':(r.startsWith(root+'/')?r.slice(root.length+1):r)}it.rel=r}
-    library={root,single,items,skipped,current:-1,filter:'',sort:'date',dir:-1,show:'all',collapsed:false,colW:{}};
+    library={root,single,items,skipped,current:-1,filter:'',sort:'date',dir:-1,show:'all',collapsed:false,mode:'normal',colW:{}};
     prefetchHeaders(library);
     renderLibrary();
     /* open the image at the top of the sorted list (latest modified by default) and show the list from the top */
@@ -8653,7 +9197,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       const d=disk;if(!d)return '';
       const fi=fluxInfo,hint=(fi&&fi.hint)||{},rh=(retroInfo&&retroInfo.hint)||{};
       let tr=null,modes=new Set();
-      if(fi&&fi.layout&&fi.layout.tracks&&fi.layout.tracks.length){tr=fi.layout.tracks.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));
+      if(fi&&fi.layout&&fi.layout.tracks&&fi.layout.tracks.length){tr=fi.layout.tracks.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.filter(q=>!q.orphan).length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));
         const FM={ibm:'MFM',amiga:'Amiga MFM',c64:'GCR (C64)',mac:'GCR (Mac)',apple:'GCR (Apple II)'};if(FM[fi.fmt])modes.add(FM[fi.fmt])}
       else{const cx=rh.cpcTracks||(d.fsType==='IRMX86'?hint.irmxLayout:null);
         if(cx&&cx.length){tr=cx.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));for(const t of cx)modes.add(t.fm?'FM':'MFM')}}
@@ -9377,6 +9921,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       for(const t of L.tracks){
         const seen=new Set(),secs=[];
         for(const q of t.sectors){
+          if(q.orphan)continue;
           if(!q.hasData||q.lba<0){missing++;continue}
           if(seen.has(q.r))continue;seen.add(q.r);
           const off=q.off!==undefined?q.off:q.lba*(L.size||fluxInfo.size||512),len=q.len||(128<<Math.min(q.n,6));
@@ -9847,13 +10392,15 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     res.innerHTML=h;
     setStatus((out.cancelled?'Export stopped: ':'Export complete: ')+fmt(out.nOut)+' output(s) from '+fmt(out.recs.length)+' image(s).');
   };
-  async function openLibraryItem(i){
+  async function openLibraryItem(i,fromList){
     if(!library||libBusy||i<0||i>=library.items.length)return;
     libBusy=true;const prev=library.current;library.current=i;renderLibrary();
     const it=library.items[i],ok=await loadFiles(it.files);
     if(!ok){library.current=prev;it.failed=true}else it.failed=false;
-    libBusy=false;renderLibrary();
-    if(ok){const row=$('libList').querySelector('.lib-row.active');if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest'})}
+    libBusy=false;
+    if(ok&&fromList&&libAutoMin&&!library.single&&library.mode!=='min'){library.prevMode=library.mode||'normal';library.mode='min'} /* picked from the list: get it out of the way */
+    renderLibrary();
+    if(ok&&library.mode!=='min'){const row=$('libList').querySelector('.lib-row.active');if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest'})}
   }
   function libStep(delta){
     if(!library)return;
@@ -9876,6 +10423,31 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   const libColWidth=k=>(library.colW&&library.colW[k])||LIB_COLS.find(c=>c.key===k).w;
 
   const libLabel=lib=>lib.single?'File: '+lib.root:(lib.root==='Selected files'?'Selected files':'Folder: '+lib.root);
+  /* image list window state: mode 'min' (one row) / 'normal' (resizable) / 'max' (tall); height and auto-minimize persist between sessions */
+  let libListH=320,libAutoMin=true,libFitOn=true;
+  try{const h=Number(localStorage.getItem('floppo.libH'));if(h>=96&&h<=4000)libListH=h;if(localStorage.getItem('floppo.libAuto')==='0')libAutoMin=false;if(localStorage.getItem('floppo.libFit')==='0')libFitOn=false}catch(_){}
+  /* Fit width: the flexible columns (name, folder, details, analysis) share whatever width the fixed ones leave, in proportion to their default widths. A column the user resized by hand is pinned. */
+  const LIB_FLEX={name:140,rel:80,details:120,info:150};
+  function libFit(){
+    if(!library||!libFitOn)return;
+    const list=$('libList'),table=list&&list.querySelector('.lib-table');if(!table)return;
+    const W=list.clientWidth;if(W<240)return;
+    const keys=Array.from(table.querySelectorAll('col[data-lib-col]'),c=>c.dataset.libCol);
+    const flexKeys=keys.filter(k=>LIB_FLEX[k]&&!(library.colW&&library.colW[k]));
+    if(!flexKeys.length)return;
+    const fixedSum=keys.filter(k=>!flexKeys.includes(k)).reduce((t,k)=>t+libColWidth(k),0);
+    const baseW=k=>LIB_COLS.find(c=>c.key===k).w,w={};
+    let free=flexKeys.slice(),rem=Math.max(0,W-fixedSum);
+    for(;;){
+      if(!free.length)break;
+      const base=free.reduce((t,k)=>t+baseW(k),0),bad=free.find(k=>rem*baseW(k)/base<LIB_FLEX[k]);
+      if(!bad){let used=0;free.forEach(k=>{w[k]=Math.floor(rem*baseW(k)/base);used+=w[k]});w[free[free.length-1]]+=Math.floor(rem)-used;break}
+      w[bad]=LIB_FLEX[bad];rem-=LIB_FLEX[bad];free=free.filter(k=>k!==bad);
+    }
+    let total=0;
+    for(const k of keys){const px=w[k]!==undefined?w[k]:libColWidth(k);total+=px;const col=table.querySelector('col[data-lib-col="'+k+'"]');if(col)col.style.width=px+'px'}
+    table.style.width=total+'px';
+  }
   function renderLibrary(){
     const box=$('library');if(!box)return;
     if(!library){box.classList.add('hidden');return}
@@ -9885,9 +10457,14 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     $('libMeta').textContent=fmt(n)+' image'+(n===1?'':'s')+(library.items.some(x=>x.kind==='kf')?' (KryoFlux track files grouped per disk)':'')+(library.skipped?' · '+fmt(library.skipped)+' other file'+(library.skipped===1?'':'s')+' skipped':'');
     $('libPos').textContent=(k>=0?(k+1):'–')+' / '+view.length+(view.length!==n?' (filtered)':'');
     $('libPrev').disabled=libBusy||k<=0;$('libNext').disabled=libBusy||!view.length||k>=view.length-1;
-    $('libToggle').textContent=library.collapsed?'Show list':'Hide list';
-    $('libToggle').setAttribute('aria-expanded',String(!library.collapsed));
-    $('libBody').classList.toggle('collapsed',library.collapsed);
+    {const mode=library.mode||'normal';library.collapsed=mode==='min';box.dataset.mode=mode;
+     $('libMin').classList.toggle('hidden',mode==='min');$('libNorm').classList.toggle('hidden',mode==='normal');$('libMax').classList.toggle('hidden',mode==='max');
+     $('libBody').classList.toggle('collapsed',mode==='min');$('libGrip').classList.toggle('hidden',mode==='max');
+     box.style.setProperty('--lib-h',mode==='max'?'max(320px, calc(100vh - 230px))':libListH+'px');
+     const cu=library.items[library.current];
+     $('libCur').classList.toggle('hidden',mode!=='min'||!cu||!!library.single);
+     if(cu)$('libCur').textContent='\u25B8 '+cu.name+(cu.size!=null?' \u00b7 '+sizeFmt(cu.size):'');
+     $('libAuto').checked=libAutoMin;$('libFit').setAttribute('aria-pressed',String(libFitOn))}
     if($('libSearch').value!==library.filter)$('libSearch').value=library.filter;
     if($('libShow').value!==(library.show||'all'))$('libShow').value=library.show||'all';
     {const c=libCounts(),az=$('libAnalyze');
@@ -9937,6 +10514,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       ?'<table class="lib-table" style="width:'+total+'px"><colgroup>'+cols.map(c=>'<col data-lib-col="'+c.key+'" style="width:'+libColWidth(c.key)+'px">').join('')+'</colgroup>'+head+body+'</table>'
         +(view.length>MAX?'<div class="lib-empty">Showing the first '+MAX+' of '+fmt(view.length)+' matches — refine the filter to narrow the list.</div>':'')
       :'<div class="lib-empty">No images match “'+esc(library.filter)+'”.</div>';
+    libFit();
     {const ha=list.querySelector('[data-lib-selall]');if(ha){const n=view.filter(i=>sel.has(i)).length;ha.checked=view.length>0&&n===view.length;ha.indeterminate=n>0&&n<view.length}}
     list.scrollTop=keepScroll;
   }
@@ -9960,22 +10538,46 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     }
     const th=e.target.closest('th[data-lib-sort]');
     if(th&&library){const s=th.dataset.libSort;if(library.sort===s)library.dir=-library.dir;else{library.sort=s;library.dir=(s==='date'||s==='size'||s==='status'||s==='unmapped')?-1:1}renderLibrary();return}
-    const r=e.target.closest('.lib-row[data-lib-index]');if(r)openLibraryItem(Number(r.dataset.libIndex));
+    const r=e.target.closest('.lib-row[data-lib-index]');if(r)openLibraryItem(Number(r.dataset.libIndex),true);
   };
-  $('libList').onkeydown=e=>{if(e.target.closest('input'))return;if(e.key==='Enter'||e.key===' '){const r=e.target.closest('.lib-row[data-lib-index]');if(r){e.preventDefault();openLibraryItem(Number(r.dataset.libIndex))}}};
+  $('libList').onkeydown=e=>{if(e.target.closest('input'))return;if(e.key==='Enter'||e.key===' '){const r=e.target.closest('.lib-row[data-lib-index]');if(r){e.preventDefault();openLibraryItem(Number(r.dataset.libIndex),true)}}};
   $('libList').addEventListener('dblclick',e=>{const h=e.target.closest('.col-resizer');if(h&&library){delete library.colW[h.dataset.libCol];renderLibrary()}});
   $('libList').addEventListener('pointerdown',e=>{
     const h=e.target.closest('.col-resizer');if(!h||!library)return;
     e.preventDefault();e.stopPropagation();
-    const key=h.dataset.libCol,startX=e.clientX,startW=libColWidth(key),table=$('libList').querySelector('.lib-table'),col=table.querySelector('col[data-lib-col="'+key+'"]'),startTotal=table.offsetWidth;
+    const key=h.dataset.libCol,startX=e.clientX,table=$('libList').querySelector('.lib-table'),col=table.querySelector('col[data-lib-col="'+key+'"]'),startW=col.offsetWidth||libColWidth(key),startTotal=table.offsetWidth;
     h.setPointerCapture(e.pointerId);h.classList.add('dragging');
-    const move=ev=>{const w=Math.max(44,Math.round(startW+ev.clientX-startX));library.colW[key]=w;col.style.width=w+'px';table.style.width=(startTotal-startW+w)+'px'};
+    const move=ev=>{const w=Math.max(44,Math.round(startW+ev.clientX-startX));library.colW[key]=w;col.style.width=w+'px';if(libFitOn)libFit();else table.style.width=(startTotal-startW+w)+'px'};
     const up=()=>{h.classList.remove('dragging');h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up)};
     h.addEventListener('pointermove',move);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
   });
   $('libPrev').onclick=()=>libStep(-1);
   $('libNext').onclick=()=>libStep(1);
-  $('libToggle').onclick=()=>{if(library){library.collapsed=!library.collapsed;renderLibrary()}};
+  const setLibMode=m=>{if(!library||library.single)return;const was=library.mode||'normal';if(m==='min'&&was!=='min')library.prevMode=was;if(m==='restore')m=library.prevMode||'normal';library.mode=m;renderLibrary();
+    if(m==='max')$('library').scrollIntoView({block:'start'});
+    else if(was==='min'){const row=$('libList').querySelector('.lib-row.active');if(row&&row.scrollIntoView)row.scrollIntoView({block:'nearest'})}};
+  $('libFit').onclick=()=>{libFitOn=!libFitOn;try{localStorage.setItem('floppo.libFit',libFitOn?'1':'0')}catch(_){}renderLibrary()};
+  if(window.ResizeObserver)new ResizeObserver(()=>libFit()).observe($('libList'));else window.addEventListener('resize',libFit);
+  $('libMin').onclick=()=>setLibMode('min');$('libNorm').onclick=()=>setLibMode('normal');$('libMax').onclick=()=>setLibMode('max');
+  $('libCur').onclick=()=>setLibMode('restore');
+  $('libCur').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setLibMode('restore')}};
+  $('libAuto').onchange=e=>{libAutoMin=e.target.checked;try{localStorage.setItem('floppo.libAuto',libAutoMin?'1':'0')}catch(_){}};
+  $('library').querySelector('.lib-head').addEventListener('dblclick',e=>{if(!library||library.single||e.target.closest('button,input,select,label,.lib-cur'))return;setLibMode((library.mode||'normal')==='min'?'restore':'min')});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&library&&library.mode==='max'&&!e.defaultPrevented)setLibMode('normal')});
+  /* the wheel passes to the page once the list is at its top or bottom, so the pointer never gets stuck inside it */
+  $('libList').addEventListener('wheel',e=>{
+    if(e.ctrlKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    const l=e.currentTarget,atTop=l.scrollTop<=0,atBot=l.scrollTop+l.clientHeight>=l.scrollHeight-1;
+    if((e.deltaY<0&&atTop)||(e.deltaY>0&&atBot)){e.preventDefault();window.scrollBy(0,e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1))}
+  },{passive:false});
+  {const g=$('libGrip');let dragging=false,sy=0,sh=0;
+   const setH=h=>{libListH=Math.round(Math.max(96,Math.min(h,innerHeight*0.85)));$('library').style.setProperty('--lib-h',libListH+'px');try{localStorage.setItem('floppo.libH',String(libListH))}catch(_){}};
+   g.addEventListener('pointerdown',e=>{dragging=true;sy=e.clientY;sh=$('libList').offsetHeight;g.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+   g.addEventListener('pointermove',e=>{if(dragging)setH(sh+e.clientY-sy)});
+   const end=()=>{dragging=false;g.classList.remove('dragging')};
+   g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+   g.addEventListener('dblclick',()=>setH(320));
+   g.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setH($('libList').offsetHeight+(e.key==='ArrowDown'?32:-32))}})}
   $('libSearch').oninput=e=>{if(library){library.filter=e.target.value;renderLibrary()}};
   $('libSort').onchange=e=>{if(library){library.sort=e.target.value;library.dir=(library.sort==='date'||library.sort==='size'||library.sort==='status'||library.sort==='unmapped')?-1:1;renderLibrary()}};
   $('libShow').onchange=e=>{if(library){library.show=e.target.value;renderLibrary()}};
@@ -10188,7 +10790,22 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     try{const u=RetroDisk.unwrap(ab,name);if(u&&u.ab){ab=u.ab;retroInfo={container:u.container||'',hint:u.hint||{},note:u.note||''}}}catch(err){retroInfo.note='Container not unwrapped: '+err.message}
     if(wrap&&wrap.comment)retroInfo.comment=wrap.comment;
     if(ab.byteLength<512)throw Error('Image is smaller than one sector.');
+    {const al=retroInfo.hint&&retroInfo.hint.aladin;
+     /* The flux layout numbers sectors from the start of the whole Atari disk; the working image now starts at the Macintosh volume, so shift them (cylinder 0 and the unused tail become unselectable). */
+     if(al&&fluxInfo){const inv=a=>{if(a<al.base)return -1;const tk=Math.floor(a/al.phys)-al.base/al.phys,ix=a%al.phys;if(ix>=al.spt)return -1;const v=tk*al.spt+ix;return v<al.vol?v:-1};
+       if(fluxInfo.layout&&fluxInfo.layout.tracks)for(const t of fluxInfo.layout.tracks)for(const q of t.sectors)if(q.lba>=0)q.lba=inv(q.lba);
+       if(fluxInfo.bad)fluxInfo.bad=new Set([...fluxInfo.bad].map(inv).filter(x=>x>=0))}}
     bytes=new Uint8Array(ab);view=new DataView(ab);disk=decode();
+    {const al=retroInfo.hint&&retroInfo.hint.aladin;
+     if(al&&disk&&Array.isArray(disk.boot)){
+       const rows=[['—','Container','ALADIN disk · Atari ST floppy with a Macintosh '+al.kind+' volume'],
+         ['—','Atari layout',fmt(al.total)+' sectors · '+al.phys+' sectors/track × 2 sides ('+fmt(al.total*512/1024)+' KB)'],
+         ...(al.spt<al.phys?[['—','Volume mapping','Only sectors 1–'+al.spt+' of each '+al.phys+'-sector track carry the Macintosh volume (the boot sector says '+al.spt+' sectors/track); sector'+(al.phys-al.spt>1?'s ':' ')+(al.spt+1)+(al.phys-al.spt>1?'–'+al.phys:'')+' of each track '+(al.phys-al.spt>1?'are':'is')+' skipped and not shown']]:[]),
+         ['—','Volume position','Starts at cylinder '+(al.base/(2*al.phys))+' (Atari sector '+al.base+'); '+fmt(al.vol)+' sectors'+(al.tail>0?'. The '+fmt(al.tail)+' sectors after it are unused Atari-side space and are not shown':'')],
+         ['—','Atari boot sector',(al.bootExec?'Executable (checksum 0x1234)':'Not executable (checksum is not 0x1234)')+(al.bootText?' · prints: '+al.bootText:'')]];
+       const at=disk.boot.findIndex(r=>r&&r[1]==='Container');
+       if(at>=0)disk.boot.splice(at,1,...rows);else disk.boot.push(...rows);
+     }}
     if(retroInfo.comment&&disk&&Array.isArray(disk.boot)){const at=disk.boot.findIndex(r=>r&&r[1]==='Container');disk.boot.splice(at>=0?at+1:disk.boot.length,0,['—','IMZ comment',retroInfo.comment.split('\n').join('  |  ')])}
     {const dc=retroInfo.hint&&retroInfo.hint.dc42;
      if(dc&&disk&&Array.isArray(disk.boot)){
@@ -10697,7 +11314,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(/[^\x20-\x7e]/.test(v))return '';
     return v;
   }
-  function decodeMacintosh(){const total=Math.floor(bytes.length/512),sig=bytes.length>=1026?macU16(1024):0;let format;if(total===800)format={label:'400K GCR',cylinders:80,heads:1,sectors:Array.from({length:80},(_,c)=>12-Math.floor(c/16))};else if(total===1600)format={label:'800K GCR',cylinders:80,heads:2,sectors:Array.from({length:80},(_,c)=>12-Math.floor(c/16))};else if(total===2880)format={label:'1.44MB HD · MFM',cylinders:80,heads:2,sectors:Array(80).fill(18)};else return null;if(sig!==0xd2d7&&sig!==0x4244)return null;const mdb=1024,fsType=sig===0xd2d7?'MAC_MFS':'MAC_HFS';try{let fs,entries,regions,boot,volName;if(fsType==='MAC_MFS'){fs={mdb,dirStart:macU16(mdb+14),dirLength:macU16(mdb+16),allocBlocks:macU16(mdb+18),allocBlockSize:macU32(mdb+20),allocStart:macU16(mdb+28),fileCount:macU16(mdb+12),freeBlocks:macU16(mdb+34)};const nameLen=Math.min(27,bytes[mdb+36]||0);volName=macTextAt(mdb+37,nameLen);if(!fs.dirLength||fs.dirLength>256||fs.dirStart+fs.dirLength>total||fs.allocBlocks>4096||fs.allocBlockSize<512||fs.allocBlockSize>131072||fs.allocBlockSize%512||fs.allocStart>=total||fs.allocStart+Math.ceil(fs.allocBlocks*fs.allocBlockSize/512)>total)throw Error('MFS volume allocation geometry is outside the image.');entries=parseMfsDirectory(fs);regions=[{name:'Boot blocks',start:0,sectors:2,kind:'boot'},{name:'MFS master directory block + allocation map',start:2,sectors:2,kind:'fat'},{name:'MFS file directory',start:fs.dirStart,sectors:fs.dirLength,kind:'root'},{name:'MFS allocation area',start:fs.allocStart,sectors:Math.min(total-fs.allocStart,Math.ceil(fs.allocBlocks*fs.allocBlockSize/512)),kind:'data'}];boot=[['0x400','MFS signature','0xD2D7'],['—','Volume name',volName||'Unnamed Macintosh volume'],['—','Directory start / length',fs.dirStart+' / '+fs.dirLength+' sectors'],['—','Allocation blocks',fmt(fs.allocBlocks)],['—','Allocation block size',fmt(fs.allocBlockSize)+' bytes'],['—','Files in directory',fmt(entries.length)],['—','Floppy geometry',format.label+' · '+format.cylinders+' tracks · '+format.heads+' head(s)']]}else{fs={mdb,allocStart:macU16(mdb+28),allocBlockSize:macU32(mdb+20),allocBlocks:macU16(mdb+18),bitmapStart:macU16(mdb+14),catalogSize:macU32(mdb+146),catalogExtents:hfsExtentRecord(mdb+150),extentsSize:macU32(mdb+130),extentsExtents:hfsExtentRecord(mdb+134),fileCount:macU16(mdb+12),folderCount:macU16(mdb+82),freeBlocks:macU16(mdb+34)};fs.allocBase=fs.allocStart*512;const nameLen=Math.min(27,bytes[mdb+36]||0);volName=macTextAt(mdb+37,nameLen);if(!fs.allocBlockSize||fs.allocBlockSize%512||fs.allocBlockSize>1048576||!fs.allocBlocks||fs.allocBlocks>65535||fs.allocBase>=bytes.length||!fs.catalogSize||fs.catalogSize>bytes.length||!fs.catalogExtents.some(e=>e.count))throw Error('HFS volume allocation or catalog metadata is outside the image.');entries=parseHfsCatalog(fs);regions=[{name:'Boot blocks',start:0,sectors:2,kind:'boot'},{name:'HFS master directory block',start:2,sectors:1,kind:'fat'},{name:'HFS volume bitmap',start:fs.bitmapStart,sectors:Math.max(1,Math.ceil(fs.allocBlocks/4096)),kind:'fat'}];for(const [label,extents,kind] of [['HFS extents-overflow tree',fs.extentsExtents,'root'],['HFS catalog tree',fs.catalogExtents,'root']])for(const e of extents)if(e.count){const start=fs.allocStart*512+e.start*fs.allocBlockSize;regions.push({name:label,start:Math.floor(start/512),sectors:Math.ceil(e.count*fs.allocBlockSize/512),kind})}regions.push({name:'HFS file data',start:0,sectors:total,kind:'data'});boot=[['0x400','HFS signature','BD'],['—','Volume name',volName||'Unnamed Macintosh volume'],['—','Allocation block size',fmt(fs.allocBlockSize)+' bytes'],['—','Allocation blocks',fmt(fs.allocBlocks)],['—','Catalog records',fmt(entries.length)],['—','Floppy geometry',format.label+' · '+format.cylinders+' tracks · '+format.heads+' head(s)']]}const d={valid:false,fsType,formatLabel:(fsType==='MAC_MFS'?'Macintosh MFS':'Macintosh HFS')+' · read-only',name:volName||'Macintosh floppy',volLabel:volName||'',bps:512,total,actualSectors:total,usable:total,spt:format.sectors[0],heads:format.heads,mac:{...format,fs},regions,boot,fileEntries:entries};return d}catch(error){return {valid:false,fsType,formatLabel:(fsType==='MAC_MFS'?'MFS':'HFS')+' · metadata error',name:'Macintosh floppy',bps:512,total,spt:format.sectors[0],heads:format.heads,mac:{...format,fs:{}},regions:[{name:'Macintosh volume',start:0,sectors:total,kind:'data'}],boot:[['0x400',fsType==='MAC_MFS'?'MFS signature':'HFS signature','validated signature found'],['—','Parser note',error.message]],fileEntries:[]}}}
+  function decodeMacintosh(){const total=Math.floor(bytes.length/512),sig=bytes.length>=1026?macU16(1024):0;const al=retroInfo&&retroInfo.hint&&retroInfo.hint.aladin;let format;if(al&&total>=al.spt*2)format={label:'ALADIN · Macintosh volume on an Atari ST disk ('+al.spt+' sectors/track)',cylinders:Math.ceil(total/(2*al.spt)),heads:2,sectors:Array(Math.ceil(total/(2*al.spt))).fill(al.spt)};else if(total===800)format={label:'400K GCR',cylinders:80,heads:1,sectors:Array.from({length:80},(_,c)=>12-Math.floor(c/16))};else if(total===1600)format={label:'800K GCR',cylinders:80,heads:2,sectors:Array.from({length:80},(_,c)=>12-Math.floor(c/16))};else if(total===2880)format={label:'1.44MB HD · MFM',cylinders:80,heads:2,sectors:Array(80).fill(18)};else return null;if(sig!==0xd2d7&&sig!==0x4244)return null;const mdb=1024,fsType=sig===0xd2d7?'MAC_MFS':'MAC_HFS';try{let fs,entries,regions,boot,volName;if(fsType==='MAC_MFS'){fs={mdb,dirStart:macU16(mdb+14),dirLength:macU16(mdb+16),allocBlocks:macU16(mdb+18),allocBlockSize:macU32(mdb+20),allocStart:macU16(mdb+28),fileCount:macU16(mdb+12),freeBlocks:macU16(mdb+34)};const nameLen=Math.min(27,bytes[mdb+36]||0);volName=macTextAt(mdb+37,nameLen);if(!fs.dirLength||fs.dirLength>256||fs.dirStart+fs.dirLength>total||fs.allocBlocks>4096||fs.allocBlockSize<512||fs.allocBlockSize>131072||fs.allocBlockSize%512||fs.allocStart>=total||fs.allocStart+Math.ceil(fs.allocBlocks*fs.allocBlockSize/512)>total)throw Error('MFS volume allocation geometry is outside the image.');entries=parseMfsDirectory(fs);regions=[{name:'Boot blocks',start:0,sectors:2,kind:'boot'},{name:'MFS master directory block + allocation map',start:2,sectors:2,kind:'fat'},{name:'MFS file directory',start:fs.dirStart,sectors:fs.dirLength,kind:'root'},{name:'MFS allocation area',start:fs.allocStart,sectors:Math.min(total-fs.allocStart,Math.ceil(fs.allocBlocks*fs.allocBlockSize/512)),kind:'data'}];boot=[['0x400','MFS signature','0xD2D7'],['—','Volume name',volName||'Unnamed Macintosh volume'],['—','Directory start / length',fs.dirStart+' / '+fs.dirLength+' sectors'],['—','Allocation blocks',fmt(fs.allocBlocks)],['—','Allocation block size',fmt(fs.allocBlockSize)+' bytes'],['—','Files in directory',fmt(entries.length)],['—','Floppy geometry',format.label+' · '+format.cylinders+' tracks · '+format.heads+' head(s)']]}else{fs={mdb,allocStart:macU16(mdb+28),allocBlockSize:macU32(mdb+20),allocBlocks:macU16(mdb+18),bitmapStart:macU16(mdb+14),catalogSize:macU32(mdb+146),catalogExtents:hfsExtentRecord(mdb+150),extentsSize:macU32(mdb+130),extentsExtents:hfsExtentRecord(mdb+134),fileCount:macU16(mdb+12),folderCount:macU16(mdb+82),freeBlocks:macU16(mdb+34)};fs.allocBase=fs.allocStart*512;const nameLen=Math.min(27,bytes[mdb+36]||0);volName=macTextAt(mdb+37,nameLen);if(!fs.allocBlockSize||fs.allocBlockSize%512||fs.allocBlockSize>1048576||!fs.allocBlocks||fs.allocBlocks>65535||fs.allocBase>=bytes.length||!fs.catalogSize||fs.catalogSize>bytes.length||!fs.catalogExtents.some(e=>e.count))throw Error('HFS volume allocation or catalog metadata is outside the image.');entries=parseHfsCatalog(fs);regions=[{name:'Boot blocks',start:0,sectors:2,kind:'boot'},{name:'HFS master directory block',start:2,sectors:1,kind:'fat'},{name:'HFS volume bitmap',start:fs.bitmapStart,sectors:Math.max(1,Math.ceil(fs.allocBlocks/4096)),kind:'fat'}];for(const [label,extents,kind] of [['HFS extents-overflow tree',fs.extentsExtents,'root'],['HFS catalog tree',fs.catalogExtents,'root']])for(const e of extents)if(e.count){const start=fs.allocStart*512+e.start*fs.allocBlockSize;regions.push({name:label,start:Math.floor(start/512),sectors:Math.ceil(e.count*fs.allocBlockSize/512),kind})}regions.push({name:'HFS file data',start:0,sectors:total,kind:'data'});boot=[['0x400','HFS signature','BD'],['—','Volume name',volName||'Unnamed Macintosh volume'],['—','Allocation block size',fmt(fs.allocBlockSize)+' bytes'],['—','Allocation blocks',fmt(fs.allocBlocks)],['—','Catalog records',fmt(entries.length)],['—','Floppy geometry',format.label+' · '+format.cylinders+' tracks · '+format.heads+' head(s)']]}const d={valid:false,fsType,formatLabel:(fsType==='MAC_MFS'?'Macintosh MFS':'Macintosh HFS')+' · read-only',name:volName||'Macintosh floppy',volLabel:volName||'',bps:512,total,actualSectors:total,usable:total,spt:format.sectors[0],heads:format.heads,mac:{...format,fs},regions,boot,fileEntries:entries};return d}catch(error){return {valid:false,fsType,formatLabel:(fsType==='MAC_MFS'?'MFS':'HFS')+' · metadata error',name:'Macintosh floppy',bps:512,total,spt:format.sectors[0],heads:format.heads,mac:{...format,fs:{}},regions:[{name:'Macintosh volume',start:0,sectors:total,kind:'data'}],boot:[['0x400',fsType==='MAC_MFS'?'MFS signature':'HFS signature','validated signature found'],['—','Parser note',error.message]],fileEntries:[]}}}
 
   function decode(){
     if(retroInfo&&retroInfo.hint&&retroInfo.hint.vzDisk){const vz=decodeRetro();if(vz)return vz}
@@ -11114,12 +11731,14 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(cx&&disk&&disk.bps){if(!cpcLay||cpcLay.d!==disk||cpcLay.b!==bytes)cpcLay={d:disk,b:bytes,v:cpcSynthLayout(cx,disk.bps)};if(cpcLay.v)return cpcLay.v}}
 if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:nominalLayout()};return nomCache.v}
   function recHasAnomaly(L){
-    const cnt=new Map();for(const t of L.tracks)cnt.set(t.sectors.length,(cnt.get(t.sectors.length)||0)+1);
+    const nOf=t=>t.sectors.filter(q=>!q.orphan).length;
+    const cnt=new Map();for(const t of L.tracks)cnt.set(nOf(t),(cnt.get(nOf(t))||0)+1);
     let mode=0,mv=-1;for(const [k,v] of cnt)if(v>mv){mv=v;mode=k}
-    return L.tracks.some(t=>t.sectors.length!==mode||t.sectors.some(q=>!q.idOk||!q.hasData||!q.dOk||q.short||q.weak||q.deleted));
+    return L.tracks.some(t=>nOf(t)!==mode||t.sectors.some(q=>!q.orphan&&(!q.idOk||!q.hasData||!q.dOk||q.short||q.weak||q.deleted)));
   }
   function recStatus(q){
     if(q.lost)return ['rec-lost','sector not found: no address field could be decoded in any revolution'];
+    if(q.orphan)return ['rec-orphan','leftover address field: sector '+q.r+' has no data field here and no track on this disk has data for a sector '+q.r+' (the disk uses sectors with a different numbering), so this is a remnant of an earlier format, not a missing sector. It is not part of the image.',true];
     if(!q.idOk&&!(q.hasData&&q.dOk&&!q.stray))return ['rec-idbad','address field checksum error'];
     if(!q.hasData)return ['rec-nodata',q.missing===false?(q.imgOk?'no data field found after this ID in this revolution; the sector was read correctly in another':'no data field found after this ID in this revolution; the image keeps a copy with a data checksum error'):'no data field found after this ID'];
     if(q.short)return ['rec-short','data cut short: only about '+q.keptBytes+' of '+q.size+' bytes are recorded, then gap filler'+(q.dOk?'':' (checksum does not verify)')];
@@ -11138,7 +11757,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
   function noDataSpan(t,q){
     /* a sector whose address field was found but whose data field was not: its slot runs from the end of its ID for one nominal sector pitch (the median spacing of the IDs on this track),
        stopping early only if the next ID starts sooner. Every unreadable sector on a track therefore gets the same length, whatever its neighbours look like. */
-    const ord=t._ord||(t._ord=t.sectors.filter(x=>!x.noId).sort((x,y)=>x.a-y.a)),i=ord.indexOf(q),n=ord.length;
+    const ord=t._ord||(t._ord=t.sectors.filter(x=>!x.noId&&!x.orphan).sort((x,y)=>x.a-y.a)),i=ord.indexOf(q),n=ord.length;
     if(t._pitch===undefined){
       const g=[];for(let k=0;k<n;k++){let d=ord[(k+1)%n].a-ord[k].a;if(d<=0)d+=1;if(d>0.004)g.push(d)}
       g.sort((x,y)=>x-y);t._pitch=g.length?g[g.length>>1]:1/Math.max(1,n);
@@ -11183,8 +11802,8 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
         if(LOD.on&&!lodVisible(ro,ri,A0+Math.min(q.a,q.c0===undefined?q.a:q.c0)*TAU,A0+Math.max(q.b===undefined?q.a:q.b,q.d===undefined?0:q.d,q.a)*TAU+0.01))continue;
         if(q.gs!==undefined&&q.gs<q.a)arc(rO,rI,A0+q.gs*TAU,A0+q.a*TAU,cSync);
         if(q.hs&&q.c0>q.b)arc(rO,rI,A0+q.b*TAU,A0+q.c0*TAU,cSync);
-        if(!q.noId)arc(rO,rI,A0+q.a*TAU,A0+Math.max(q.b,q.a+0.0005)*TAU,((q.idOk||(q.hasData&&q.dOk&&!q.stray))&&q.hasData)?cId:cBad);
-        if(!q.hasData){if(!q.noId){const sp=noDataSpan(t,q);if(sp[1]>sp[0]){if(q.missing===false)arc(rO,rI,A0+sp[0]*TAU,A0+sp[1]*TAU,q.imgOk?cEmpty:cBad);else hatch(rO,rI,A0+sp[0]*TAU,A0+sp[1]*TAU)}}continue}
+        if(!q.noId)arc(rO,rI,A0+q.a*TAU,A0+Math.max(q.b,q.a+0.0005)*TAU,q.orphan?cEmpty:((q.idOk||(q.hasData&&q.dOk&&!q.stray))&&q.hasData)?cId:cBad);
+        if(!q.hasData){if(!q.noId&&!q.orphan){const sp=noDataSpan(t,q);if(sp[1]>sp[0]){if(q.missing===false)arc(rO,rI,A0+sp[0]*TAU,A0+sp[1]*TAU,q.imgOk?cEmpty:cBad);else hatch(rO,rI,A0+sp[0]*TAU,A0+sp[1]*TAU)}}continue}
         if(q.stray&&q.slotMissing){hatch(rO,rI,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU);continue}
         const lba=q.lba>=0&&q.lba*size<bytes.length?q.lba:-1,a0=A0+q.c0*TAU,a1=A0+Math.max(q.d,q.c0+0.0005)*TAU;
         const density=lba>=0?recSectorStats(q,lba,size,densityLevels):{};
@@ -11244,10 +11863,10 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
           for(const q of t.sectors){
             const st=recStatus(q),loc='Side '+h+' · cylinder '+t.cyl+' · '+(q.name||('sector '+q.r+' (C'+q.c+' H'+q.h+' N'+q.n+', '+q.size+' B)'));
             const pv=q._p||q,wrap=x=>(((x%1)+1)%1)*360,ang=(x,y)=>' · '+wrap(x).toFixed(1)+'°–'+wrap(y).toFixed(1)+'° after index'+(L.aligned?' (physical position; drawn in logical order)':'');
-            if(!nom&&!q.lost)g+='<path class="rec-sec" data-glean-id="rec-id-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" data-id="1" data-ok="'+((q.idOk||(q.hasData&&q.dOk&&!q.stray))?1:0)+'" data-title="'+esc(loc+' · address field'+((q.idOk||(q.hasData&&q.dOk&&!q.stray))?(q.idOk?' OK':' unreadable in this revolution (data verified)'):' checksum ERROR')+ang(pv.a,pv.b))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.a*TAU,A0+Math.max(q.b,q.a+0.0005)*TAU)+'"></path>';
+            if(!nom&&!q.lost)g+='<path class="rec-sec" data-glean-id="rec-id-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" data-id="1" data-ok="'+((q.idOk||(q.hasData&&q.dOk&&!q.stray))?1:0)+'" data-title="'+esc(loc+' · address field'+((q.idOk||(q.hasData&&q.dOk&&!q.stray))?(q.idOk?' OK':' unreadable in this revolution (data verified)'):' checksum ERROR')+(q.orphan?' · '+st[1]:'')+ang(pv.a,pv.b))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.a*TAU,A0+Math.max(q.b,q.a+0.0005)*TAU)+'"></path>';
             if(!nom&&q.gs!==undefined&&q.gs<q.a-0.0002)g+='<path class="rec-sec" data-gap="1" data-glean-id="rec-gap-'+t.cyl+'-'+h+'-'+q.sn+'" data-title="'+esc(loc+' · sync gap leading into this sector\'s address field · '+q.gn+' × FF self-sync bytes'+ang(pv.gs,pv.a))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.gs*TAU,A0+q.a*TAU)+'"></path>';
             if(!nom&&q.hs&&q.hasData&&q.c0>q.b+0.0002)g+='<path class="rec-sec" data-gap="1" data-glean-id="rec-hgap-'+t.cyl+'-'+h+'-'+q.sn+'" data-title="'+esc(loc+' · sync gap between address and data field · '+q.hn+' × FF self-sync bytes'+ang(pv.b,pv.c0))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.b*TAU,A0+q.c0*TAU)+'"></path>';
-            if(!nom&&!q.hasData&&!q.noId&&!q.imgOk){const sp=noDataSpan(t,q);if(sp[1]>sp[0])g+='<path class="rec-sec" data-glean-id="rec-nodata-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" data-ok="0" data-title="'+esc(loc+' · '+st[1]+' · unreadable (hatched red)'+ang(sp[0],sp[1]))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+sp[0]*TAU,A0+sp[1]*TAU)+'"></path>'}
+            if(!nom&&!q.hasData&&!q.noId&&!q.imgOk&&!q.orphan){const sp=noDataSpan(t,q);if(sp[1]>sp[0])g+='<path class="rec-sec" data-glean-id="rec-nodata-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" data-ok="0" data-title="'+esc(loc+' · '+st[1]+' · unreadable (hatched red)'+ang(sp[0],sp[1]))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+sp[0]*TAU,A0+sp[1]*TAU)+'"></path>'}
             if(!nom&&q.hasData&&q.stray&&q.slotMissing)g+='<path class="rec-sec" data-glean-id="rec-nodata-'+t.cyl+'-'+h+'-s'+q.sn+'" data-ok="0" data-title="'+esc(loc+' · address field names track '+q.tn+', so this sector does not fill track '+(t.cyl+1)+' sector '+q.sn+' · unreadable (hatched red)'+ang(pv.c0,pv.d))+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU)+'"></path>';
             if(q.hasData){
               const lbaI=q.lba>=0&&q.lba*size<bytes.length?q.lba:-1,lba=lbaI>=0?toD(lbaI):-1;
