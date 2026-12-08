@@ -6267,8 +6267,9 @@ function analyzeTrack(kind,t,all,want,anoms){
     for(const s of arr){
       if(s.unsupported13){if(!anoms.some(a=>a.cat==='unsupported13'&&a.track==='C'+t.cyl+' H'+t.head))push('unsupported13','13-sector (DOS 3.2) address marks — that layout is not decoded');continue}
       const k=keyOf(kind,t,s);let g=groups.get(k);
-      if(!g){g={s0:s,copies:[],dup:false};groups.set(k,g)}
+      if(!g){g={s0:s,copies:[],dup:false,nonAlt:false,altHOk:false};groups.set(k,g)}
       s._ri=ri;s._rv=arr._rev!==undefined?arr._rev:ri;g.copies.push(s);
+      if(!s._alt)g.nonAlt=true; else if(s.hOk)g.altHOk=true;
       const p=seen.get(k);if(!s._alt&&p&&p.ok&&s.ok&&!dataEq(payload(p),payload(s)))g.dup=true;
       seen.set(k,s);
     }
@@ -6321,7 +6322,7 @@ function analyzeTrack(kind,t,all,want,anoms){
       if(promote)push('intermittent',m);else anoms.push({cat:'intermittent',track:'C'+t.cyl+' H'+t.head,msg:m,info:true})}
   }
   if(sizes.size>1)push('size','mixed sector sizes on one track ('+[...sizes].map(n=>128<<Math.min(n,6)).join(', ')+' bytes)');
-  const distinct=groups.size;
+  const distinct=(kind==='amiga')?[...groups.values()].filter(g=>g.nonAlt||g.altHOk).length:groups.size;
   if(want>0&&distinct>want)push('extra-sectors',distinct+' sectors on the track (normally '+want+')');
   else if(want>0&&distinct>0&&distinct<want&&!anoms.some(a=>a.cat==='layout')){let nm='';if(kind==='c64'){const tn=t.cyl+1,ms=[];for(let k=0;k<want;k++)if(!groups.has(tn+'.'+k))ms.push('S'+k);if(ms.length&&ms.length<=6)nm=' — not found: T'+tn+' '+ms.join(', ')}push('missing-sectors',distinct+' of '+want+' expected sectors found'+nm)}
   if(!distinct&&!(kind==='apple'&&(t.head===1||t.cyl>=35))){let n=0;try{n=t.get(0).length}catch(_){}if(n>(t.src==='flux'?4000:2000))push('no-data','track carries data but no decodable sectors (unformatted, another encoding, or a protection track)')}
@@ -6386,6 +6387,7 @@ function decodeAll(src,best){
         all.forEach((arr,ri)=>{const rv=arr._rev!==undefined?arr._rev:ri;for(const s of arr){if(s.unsupported13)continue;const k=keyOf(kind,t,s);let e=seen.get(k);if(!e){e={seen:new Set(),ok:new Set(),any:false};seen.set(k,e)}if(!arr._alt)e.seen.add(rv);if(s.ok){e.ok.add(rv);e.any=true}}});
         const miss=new Set();
         for(const e of seen.values())if(e.any)for(const rv of e.seen)if(!e.ok.has(rv))miss.add(rv);
+        all.forEach(arr=>{if(!arr._alt)return;for(const s of arr){if(!s.unsupported13&&s.hOk===false){miss.add(arr._rev);break}}});
         return miss;
       };
       let miss=gaps();
@@ -10263,7 +10265,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.0'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.1'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
