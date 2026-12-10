@@ -5620,7 +5620,7 @@ function decodeIBM(bits){
       const buf=new Uint8Array(4+size+2);buf[0]=buf[1]=buf[2]=0xa1;buf[3]=mark;
       for(let k=0;k<size+2;k++)buf[4+k]=mfmByte(bits,p+16*(1+k));
       const ok=crc16(buf,0,buf.length)===0;
-      const sec={c:id.c,h:id.h,r:id.r,n:id.n,data:buf.slice(4,4+size),ok:ok&&id.ok,idOk:id.ok,hOk:id.ok,dOk:ok,deleted:mark!==0xfb};
+      const sec={c:id.c,h:id.h,r:id.r,n:id.n,data:buf.slice(4,4+size),ok:ok&&id.ok,idOk:id.ok,hOk:id.ok,dOk:ok,deleted:mark!==0xfb,bitAt:idAt};
       res.push(sec);
       lay.push({c:id.c,h:id.h,r:id.r,n:id.n,idOk:id.ok,at:idAt,idEnd,hasData:true,dAt:i,dEnd:p+16*(size+3),dOk:ok,deleted:mark!==0xfb,sec});
       id=null;
@@ -5661,7 +5661,7 @@ function decodeAmiga(bits){
     for(let k=0;k<128;k++){const v=dec(raw[14+k],raw[142+k]);data[4*k]=v>>>24;data[4*k+1]=(v>>>16)&255;data[4*k+2]=(v>>>8)&255;data[4*k+3]=v&255;dA=(dA^v)>>>0}
     for(let k=14;k<270;k++)dX^=raw[k];
     const dOk=dcs===dA||dcs===((dX&M55)>>>0);
-    const so={track,sec,data,ok:hOk&&dOk,hOk,dOk};res.push(so);
+    const so={track,sec,data,ok:hOk&&dOk,hOk,dOk,bitAt:Math.max(0,i-15)};res.push(so);
     lay.push({k:track+'.'+sec,name:'sector '+sec+' (track '+track+', 512 B)',tn:track,sn:sec,size:512,idOk:hOk,at:Math.max(0,i-15),idEnd:pos+14*32,hasData:true,dAt:pos+14*32,dEnd:pos+270*32,dOk,sec:so});
     i=pos+270*32-1;reg=0;
   }
@@ -5687,12 +5687,12 @@ function decodeApple(bits){
     let j=i+11,found=-1;
     for(;j<i+11+60&&j<n-3;j++){if(nb[j]===0xd5&&nb[j+1]===0xaa&&nb[j+2]===0xad){found=j+3;break}}
     const base={k:trk+'.'+sec,name:'sector '+sec+' (track '+trk+', 256 B)',tn:trk,sn:sec,size:256,idOk:hOk,at:NA(i),idEnd:NA(i+13)+8};
-    if(found<0||found+343>n){lay.push(Object.assign(base,{hasData:false}));if(hOk)res.push({trk,sec,vol,raw6:new Uint8Array(342),ok:false,hOk,dOk:false,noData:true});continue}
+    if(found<0||found+343>n){lay.push(Object.assign(base,{hasData:false}));if(hOk)res.push({trk,sec,vol,raw6:new Uint8Array(342),ok:false,hOk,dOk:false,noData:true,bitAt:base.at});continue}
     let prev=0,bad=false;const r=new Uint8Array(342);
     for(let k=0;k<342;k++){const t=A62INV[nb[found+k]];if(t<0){bad=true;break}prev^=t;r[k]=prev}
-    if(bad){lay.push(Object.assign(base,{hasData:true,dAt:NA(found-3),dEnd:NA(found+345)+8,dOk:false}));if(hOk)res.push({trk,sec,vol,raw6:new Uint8Array(342),ok:false,hOk,dOk:false,invalid:true});i=found;continue}
+    if(bad){lay.push(Object.assign(base,{hasData:true,dAt:NA(found-3),dEnd:NA(found+345)+8,dOk:false}));if(hOk)res.push({trk,sec,vol,raw6:new Uint8Array(342),ok:false,hOk,dOk:false,invalid:true,bitAt:base.at});i=found;continue}
     const ct=A62INV[nb[found+342]];
-    const so={trk,sec,vol,raw6:r,ok:hOk&&ct===prev,hOk,dOk:ct===prev};res.push(so);
+    const so={trk,sec,vol,raw6:r,ok:hOk&&ct===prev,hOk,dOk:ct===prev};so.bitAt=base.at;res.push(so);
     lay.push(Object.assign(base,{hasData:true,dAt:NA(found-3),dEnd:NA(found+345)+8,dOk:ct===prev,sec:so}));
     i=found+342;
   }
@@ -5761,11 +5761,11 @@ function decodeMac(bits){
      if(found>=0){const hs=macSync(nb,i+11,found-3);if(hs.n>=2&&hs.from===i+11){base.hs=true;base.hn=hs.n}}}
     if(NA(i)<cellsRev){lastEnd=found>=0?found+706:i+10}
     prevEnd=found>=0?found+706:i+10;
-    if(found<0||found+704>n){lay.push(Object.assign(base,{hasData:false}));res.push({trk,side,sec,fmt,data:new Uint8Array(512),tags:new Uint8Array(12),ok:false,hOk:true,dOk:false,noData:true});continue}
+    if(found<0||found+704>n){lay.push(Object.assign(base,{hasData:false}));res.push({trk,side,sec,fmt,data:new Uint8Array(512),tags:new Uint8Array(12),ok:false,hOk:true,dOk:false,noData:true,bitAt:base.at});continue}
     const d=macData(nb,found),dOk=d.ok&&A62INV[nb[found]]===sec;
     const so={trk,side,sec,fmt,data:d.out.slice(12,524),tags:d.out.slice(0,12),ok:dOk,hOk:true,dOk,csumOk:d.ok,dataId:A62INV[nb[found]]};
     if(d.inval)so.invalid=true;
-    res.push(so);
+    so.bitAt=base.at;res.push(so);
     lay.push(Object.assign(base,{hasData:true,dAt:NA(found-3),dEnd:NA(found+704)+8,dOk,sec:so}));
     i=found+700;
   }
@@ -5812,7 +5812,7 @@ function decodeC64(bits){
       if(!hdr||p-hdrAt>6000||p+2580>n){hdr=null;continue}
       const d=gcrBytes(bits,p,258);if(!d){hdr=null;continue} /* 0x07 + 256 data + checksum; the 2 trailing off-bytes are ignored (they sit on the write splice and are often garbage) */
       let x=0;for(let k=1;k<=256;k++)x^=d[k];
-      const so={track:hdr.track,sector:hdr.sector,id:hdr.id,data:d.slice(1,257),ok:hdr.ok&&x===d[257],hOk:hdr.ok,dOk:x===d[257]};res.push(so);
+      const so={track:hdr.track,sector:hdr.sector,id:hdr.id,data:d.slice(1,257),ok:hdr.ok&&x===d[257],hOk:hdr.ok,dOk:x===d[257],bitAt:hdrEnt?hdrEnt.at:hdrAt};res.push(so);
       if(hdrEnt){hdrEnt.hasData=true;hdrEnt.dAt=Math.max(0,p-run);hdrEnt.dEnd=p+2600;hdrEnt.dOk=x===d[257];hdrEnt.sec=so}
       hdr=null;
     }
@@ -6197,13 +6197,55 @@ function looseScore(kind,sectors){
   for(const s of sectors){if(!s.unsupported13&&s.hOk)n++}
   return n;
 }
+/* Bit index where this revolution's own flux ends. extFlux also appends a copy of the next revolution's start, so a sector whose address field starts after this point belongs to the next revolution. */
+function ownCutBit(bits){
+  const ti=bits.ti,bi=bits.bi;
+  if(!ti||!bi||!ti.length||!(bits.revTime>0))return null;
+  let lo=0,hi=ti.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(ti[m]<bits.revTime)lo=m+1;else hi=m}
+  return lo<ti.length?bi[lo]:bits.length;
+}
+/* Attribution by position: keep only sectors whose address field starts inside this revolution's own flux. Layout rows stay whole for drawing. */
+function ownRevolutionOnly(res,bits){
+  const cut=ownCutBit(bits);
+  if(cut==null)return res;
+  const keep=res.filter(s=>s.bitAt===undefined||s.bitAt<cut);
+  keep.ownEnd=cut; /* end of this revolution's own flux, the length the drawing uses for Amiga tracks (see trackLayoutGen) */
+  keep.tails=res.filter(s=>s.bitAt!==undefined&&s.bitAt>=cut); /* copies that start after this revolution's own flux: used only by adoptTailCopies */
+  if(res.layout)keep.layout=res.layout; /* drawing only: keep wrap-around copies, which draw a sector that starts exactly at the index (see trackLayoutGen) */
+  for(const k of Object.keys(res))if(!/^\d+$/.test(k)&&k!=='layout')keep[k]=res[k];
+  return keep;
+}
+/* A sector whose address field starts right at the index is read in the copy after the index; the next revolution cannot read it from its start (its sync bytes fall before the window).
+   So when no revolution holds a checksum-valid own copy of a sector, its checksum-valid copies after the index that name this track are adopted, instead of losing the sector. */
+function adoptTailCopies(kind,t,all){
+  const own=new Set();
+  for(const arr of all)for(const s of arr)if(s.ok&&!s.unsupported13)own.add(keyOf(kind,t,s));
+  for(const arr of all){
+    const tails=arr.tails;
+    if(!tails)continue;
+    arr.tails=null;
+    for(const s of tails){
+      if(s.unsupported13||!s.ok||own.has(keyOf(kind,t,s))||!namesTrack(kind,t,s))continue;
+      arr.push(s);
+    }
+  }
+}
+/* the same test that reports an ID-mismatch in analyzeTrack */
+function namesTrack(kind,t,s){
+  if(kind==='ibm')return (s.c===t.cyl||s.c*2===t.cyl)&&s.h===t.head;
+  if(kind==='amiga')return s.track===t.cyl*2+t.head;
+  if(kind==='apple')return s.trk===t.cyl;
+  if(kind==='mac')return s.trk===t.cyl&&s.side===t.head;
+  return s.track===t.cyl+1;
+}
 function runKind(kind,track,rev,cell,opt){
   if(kind==='mac'&&track.src==='flux')cell=macCell(track);
   const bits=bitsOf(track,rev,cell,kind,opt);
   const res=kind==='ibm'?decodeIBM(bits):kind==='amiga'?decodeAmiga(bits):kind==='apple'?decodeApple(bits):kind==='mac'?decodeMac(bits):decodeC64(bits);
   /* keep the flux timing of this pass with its decoded sectors, so sector positions can be drawn in time rather than in recovered bit cells */
   if(res&&bits.bi){res.bi=bits.bi;res.ti=bits.ti;res.revTime=bits.revTime}
-  return res;
+  return (res&&track.src==='flux'&&Array.isArray(res))?ownRevolutionOnly(res,bits):res;
 }
 function candidatesFor(src){
   const fl=src.tracks[0].src==='flux',c=[];
@@ -6358,7 +6400,7 @@ function decodeAll(src,best){
       if(okN>=wantT&&okN>=seenN)break;
       all.push(runKind(kind,t,r,bestCell,best.opt));
     }
-    // Still incomplete: retry with other clock-recovery strategies. Their sectors can only *add* verified copies.
+    adoptTailCopies(kind,t,all); // Still incomplete: retry with other clock-recovery strategies. Their sectors can only *add* verified copies.
     if(t.src==='flux'){
       const okCount=()=>{const k=new Set();for(const arr of all)for(const s of arr)if(s.ok&&!s.unsupported13)k.add(keyOf(kind,t,s));return k.size};
       /* a data field cut short by a write splice cannot be recovered by re-reading it with another clock strategy, so do not keep retrying for it */
@@ -6399,7 +6441,7 @@ function decodeAll(src,best){
             arr._alt=true;arr._rev=r;
             all.push(arr);
           }
-          miss=gaps();if(!miss.size)break rescue;
+          adoptTailCopies(kind,t,all);miss=gaps();if(!miss.size)break rescue;
         }
       }
     }
@@ -6483,7 +6525,7 @@ function trackLayout(t,all){
   const cells=a0.revCells||1;
   let ms=0;try{const f=t.get(0);let sum=0;for(let i=0;i<f.length;i++)sum+=f[i];ms=sum/1e6}catch(_){}
   const others=[];for(const arr of all)for(const q of arr)if(!q._alt)others.push(q);
-  const inRange=(NL.get(a0)||[]).filter(e=>e.at<cells),have=new Set(inRange.map(e=>e.c+'.'+e.h+'.'+e.r));
+  const inRange=(NL.get(a0)||[]).filter(e=>e.at<cells),have=new Set(inRange.map(e=>e.c+'.'+e.h+'.'+e.r)),haveR=new Set(inRange.map(e=>e.r));
   /* a sector this revolution missed can still be drawn from (1) its wrap-around copy after the index, or (2) another revolution or an
      alternate clock-recovery pass that verified it; positions from those passes are rescaled to this revolution's bit-cell count */
   const wrapped=[];
@@ -6493,8 +6535,11 @@ function trackLayout(t,all){
     /* anchor on the nearest preceding sector that both passes saw, so clock drift between passes does not shift the drawing */
     const anchors=own.filter(e=>mainBy.has(e.c+'.'+e.h+'.'+e.r));
     for(const e of (NL.get(arr)||[])){
-      if(!e.hasData||!e.dOk)continue;
+      if(!e.hasData)continue;
+      /* a sector this revolution missed is also drawn from another revolution's read whose data failed its checksum, so the track keeps all its sectors; only a header that names this track counts */
+      if(!e.dOk&&(!e.idOk||e.c!==t.cyl||e.h!==t.head||haveR.has(e.r)))continue;
       const k=e.c+'.'+e.h+'.'+e.r;if(have.has(k))continue;
+      if(!e.dOk)haveR.add(e.r);
       const w=e.at>=ownCells?ownCells:0;
       if(e.at-w>=ownCells)continue;
       let off=null;
@@ -6539,14 +6584,14 @@ function trackLayout(t,all){
 }
 /* Physical layout of one Amiga / Apple II / C64 track, from the positions the decoder recorded for each sector */
 function trackLayoutGen(kind,t,all){
-  const a0=all[0],cells=a0.revCells||1;
+  const a0=all[0],cells=(kind==='amiga'&&a0.ownEnd)?Math.max(a0.revCells||1,a0.ownEnd):(a0.revCells||1); /* Amiga: the longer of the cell count and the flux-timed revolution end, so a sector just before the index is kept */
   let ms=0;try{const f=t.get(0);let sum=0;for(let i=0;i<f.length;i++)sum+=f[i];ms=sum/1e6}catch(_){}
   const others=[];for(const arr of all)for(const q of arr)if(!q._alt&&!q.unsupported13)others.push(q);
   let ents=(a0.layout||[]).filter(e=>e.at<cells).sort((a,b)=>a.at-b.at);
   const F=(v,c)=>Math.round(v/c*100000)/100000,out=[];
   let f=v=>F(v,cells);
   /* Mac / C64: a sector whose header or data failed in the first revolution but read in another revolution / clock-recovery pass is shown where that read found it */
-  if(kind==='mac'||kind==='c64'){
+  if(kind==='mac'||kind==='c64'||kind==='amiga'){ /* Amiga too: a sector missing from the first revolution is drawn where another revolution read it */
     const have=new Map();for(const e of ents)have.set(e.k,e);
     for(const arr of all){
       if(!arr.layout||!arr.revCells)continue;
@@ -6581,7 +6626,12 @@ function trackLayoutGen(kind,t,all){
   if(kind==='c64'){
     const spt=C64_SPT(t.cyl+1),tol=cells*0.004;
     ents=ents.filter(e=>{
-      if(e.idOk||e.hasData)return true;
+      /* a header-only copy (no data field) of a sector whose data field was read at the same spot is the same sector, a second decode of its header */
+      if(!e.hasData&&ents.some(o=>o!==e&&o.k===e.k&&o.hasData&&Math.abs(o.at-e.at)<=tol))return false;
+      if(e.idOk)return true;
+      /* a header that fails its checksum but whose data field sits on a sector that read cleanly is that same sector, misread */
+      if(e.hasData&&ents.some(o=>o!==e&&o.idOk&&o.hasData&&Math.abs(o.at-e.at)<=tol))return false;
+      if(e.hasData)return true;
       const bogus=e.tn!==t.cyl+1||!(e.sn>=0&&e.sn<spt);
       const covered=ents.some(o=>o!==e&&o.hasData&&e.at>=o.at-tol&&e.at<o.dEnd);
       return !(covered||(bogus&&ents.some(o=>o!==e&&o.hasData)));
@@ -6624,6 +6674,26 @@ function trackLayoutGen(kind,t,all){
       miss.forEach((sn,j)=>{
         const pos=(free[j%Math.max(1,free.length)]||0)/exp;
         out.push({name:'sector '+sn+' (track '+trk+', 256 B) · not found (position on the track unknown)',tn:trk,sn,size:256,idOk:false,hasData:false,dOk:false,lost:true,deleted:false,weak:false,short:false,keptBytes:256,a:pos,b:Math.min(1,pos+0.0006),c0:null,d:Math.min(1,pos+0.0006),lba:-1});
+      });
+      out.sort((x,y)=>x.a-y.a);
+    }
+  }
+  /* Mac: a zone sector with no readable address or data in any revolution leaves no trace. Put a red placeholder in the empty slot, as for C64, so the ring keeps its full sector count. */
+  if(kind==='mac'&&out.length>=3){
+    const exp=macSpt(t.cyl),tn0=out[0].tn,have=new Set();
+    for(const q of out)if(q.tn===tn0&&q.sn>=0&&q.sn<exp)have.add(q.sn);
+    const miss=[];for(let k=0;k<exp;k++)if(!have.has(k))miss.push(k);
+    if(miss.length){
+      const srt=out.slice().sort((x,y)=>x.a-y.a),n=srt.length,gaps=srt.map((q,i)=>{let g=srt[(i+1)%n].a-q.a;if(g<=0)g+=1;return g}),pitch=gaps.slice().sort((x,y)=>x-y)[n>>1];
+      const left=new Set(miss);
+      srt.forEach((q,i)=>{
+        const k=Math.round(gaps[i]/pitch)-1;
+        if(gaps[i]<pitch*1.5||k<1)return;
+        for(let j=0;j<k&&left.size;j++){
+          const sn=left.values().next().value;left.delete(sn);
+          const pos=(q.a+pitch*(j+1))%1;
+          out.push({name:'sector '+sn+' (track '+t.cyl+' side '+t.head+', 512 B) · not found',tn:tn0,sn,size:512,idOk:false,hasData:false,dOk:false,lost:true,deleted:false,weak:false,short:false,keptBytes:512,a:pos,b:Math.min(1,pos+0.0006),c0:null,d:Math.min(1,pos+0.0006),lba:-1});
+        }
       });
       out.sort((x,y)=>x.a-y.a);
     }
@@ -10265,7 +10335,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.1'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.2'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -14954,12 +15024,14 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
       const info=unmappedInfo();if(unmMode==='off')return;
       const wantErr=unmMode==='err'||unmMode==='unr'||unmMode==='erroth',wantUnm=!!info&&(unmMode==='del'||unmMode==='oth'||unmMode==='both'||unmMode==='erroth');if(!wantErr&&!wantUnm)return;
       const isErr=el=>{if(isUnrEl(el))return true;if(unmMode==='unr')return false;return el.matches(BAD_PULSE_SEL)};
-      const seen=new Set();
+      const seen=new Set(),errTop=[];
       host.querySelectorAll('.rec-sec, .disk-sector').forEach(el=>{
         if(seen.has(el))return;seen.add(el);
         const a=el.getAttribute('data-lba');
         if(wantUnm&&a!==null){const u=info.sectors.get(Number(a));if(u&&unmPick(u))return}
-        if(wantErr&&isErr(el))return;
+        if(wantErr&&isErr(el)){errTop.push(el);return}
+        /* sync gaps are not sectors, and a gap can lie over a sector that is shown as an error (a not-found sector in an empty slot): do not veil them, or the error is hidden under the veil in Static mode */
+        if(el.getAttribute('data-gap')==='1')return;
         const d=el.getAttribute('d');if(!d)return;
         const svg=el.ownerSVGElement||el.closest('svg');if(!svg)return;
         const v=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -14976,6 +15048,8 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
         const ti=el.getAttribute('data-title')||'';el.setAttribute('data-title0',ti);
         el.setAttribute('data-title',(ti?ti+' · ':'')+(s.del?'Deleted-file remnant (leftover from deleted file '+s.file+')':'Unmapped data (not owned by any file)'));
       });
+      /* error sectors go back on top of the veils: a veiled gap can run over an error sector (e.g. a not-found sector in the empty slot at the end of a track), which must still show as an error in Static mode */
+      errTop.forEach(el=>{if(el.parentNode&&el.parentNode===el.ownerSVGElement)el.parentNode.appendChild(el)});
     }catch(_){}
   }
   function updateUnmBanner(n){
