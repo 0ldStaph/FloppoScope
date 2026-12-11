@@ -294,7 +294,7 @@ body.dragging::after{content:"Drop disk image to open it";position:fixed;inset:1
 .c-info .st{display:inline-block;font:600 10px/1 "SF Mono",Consolas,monospace;padding:2px 6px;border-radius:999px;border:1px solid currentColor;margin-right:6px;vertical-align:1px}
 .c-info .st.error{color:var(--artifact-negative)}.c-info .st.warn{color:var(--artifact-warning,#b7791f)}.c-info .st.ok{color:var(--artifact-positive)}.c-info .file-data-icon{display:inline-flex;width:13px;height:13px;margin:0 6px 0 0;vertical-align:-2px;cursor:help}.c-info .file-data-icon svg{display:block;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}.c-info .file-data-icon.good{color:var(--artifact-positive)}.c-info .file-data-icon.questionable{color:var(--artifact-warning,#b7791f)}.c-info .file-data-icon.bad{color:var(--artifact-negative)}.c-info .file-data-icon.unknown{color:var(--artifact-text-secondary)}
 .c-info.err-text{color:var(--artifact-negative)}
-.lib-dot.warn{background:var(--artifact-warning,#b7791f);border-color:var(--artifact-warning,#b7791f)}
+.lib-dot.warn{background:var(--artifact-warning,#b7791f);border-color:var(--artifact-warning,#b7791f)}.lib-dot.blank{background:transparent;border-color:var(--artifact-text-secondary)}.fc-chip.rb-yellow{background:color-mix(in srgb,#ffd43b 40%,transparent);color:var(--artifact-text-primary)}.fc-chip.rb-orange{background:color-mix(in srgb,#ff7a00 40%,transparent);color:var(--artifact-text-primary)}.fc-chip.rb-red{background:color-mix(in srgb,#e03131 30%,transparent);color:var(--artifact-text-primary)}.fc-chip.rb-blue{background:color-mix(in srgb,#1c7ed6 28%,transparent);color:var(--artifact-text-primary)}.lib-row .c-det[class*="rb-"]{color:var(--artifact-text-primary)}.rb-sym{margin-right:.4em;font-size:.9em}.lib-row .c-det.rb-yellow{background:color-mix(in srgb,#ffd43b 40%,transparent)}.lib-row .c-det.rb-orange{background:color-mix(in srgb,#ff7a00 40%,transparent)}.lib-row .c-det.rb-red{background:color-mix(in srgb,#e03131 30%,transparent)}.lib-row .c-det.rb-blue{background:color-mix(in srgb,#1c7ed6 28%,transparent)}
 .lib-table th.c-sel,.lib-table td.c-sel{text-align:center;padding-left:4px;padding-right:4px}.lib-table input[type=checkbox]{cursor:pointer;accent-color:var(--artifact-primary-brand)}
 .lib-row.sel:not(.active){background:color-mix(in srgb,var(--artifact-primary-brand) 8%,transparent)}
 .lib-selinfo{font-size:12px;color:var(--artifact-text-secondary);align-self:center}
@@ -844,6 +844,13 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
         <label><input type="checkbox" id="expVzd"><span class="exp-t"><b>VZ DSK</b> — corrected VZ DOS image, 99,185 bytes <span class="muted">(VZ200/VZ300 disks only; 2,480-byte tracks, rebuilt as a freshly formatted disk)</span></span></label>
         <label><input type="checkbox" id="expVzdOld"><span class="exp-t"><b>VZ DSK (early)</b> — 98,560-byte VZ DOS image <span class="muted">(early/legacy layout, 2,464-byte tracks; only for tools that still need it)</span></span></label>
         <label><input type="checkbox" id="expFiles"><span class="exp-t"><b>Files</b> — extract every file into a folder per disk</span></label>
+      </fieldset>
+      <fieldset class="exp-group exp-fmt"><legend>Sector map images (PNG)</legend>
+        <label><input type="checkbox" id="expPngBoth"><span class="exp-t"><b>Both sides in one image</b> <span class="muted">(side 0 left, side 1 right; single-sided disks give one image)</span></span></label>
+        <label><input type="checkbox" id="expPngEach"><span class="exp-t"><b>One image per side</b> <span class="muted">(square, at the chosen size)</span></span></label>
+        <div class="exp-sub"><span class="exp-sub-l">Image size per side:</span> <select id="expPngSize"><option value="500">500 px</option><option value="1000" selected>1000 px</option><option value="2000">2000 px</option></select><div class="exp-sub-n">Two-sided images are twice as wide as this size.</div></div>
+        <label><input type="checkbox" id="expPngAligned"><span class="exp-t"><b>Aligned sector order</b> <span class="muted">(sectors in logical order on every track, with an empty slot for a missing sector; off = as recorded on the disk)</span></span></label>
+        <p class="exp-note">Sector map only, drawn the same way as the gallery. Images go into a <code>png/</code> folder, following the scope above.</p>
       </fieldset>
       <fieldset class="exp-group"><legend>Output</legend>
         <label><input type="radio" name="expOut" id="expOutZip" checked><span class="exp-t">ZIP download <span class="muted">(split into ~512 MiB parts when large)</span></span></label>
@@ -6378,6 +6385,29 @@ function altOpts(kind,best){
     .filter(o=>!(best.opt&&best.opt.mode===o.mode&&best.opt.gain===o.gain&&best.opt.tol===o.tol));
   return ALT;
 }
+/* read-quality badge for one flux image, from the per-sector records of its drawn layout.
+   Red: some sector could not be recovered (lost, no data field, cut short, or bad data that changes between passes or has a bad ID).
+   Protected: every failed sector was read on every pass and failed identically on each (needs at least two passes).
+   A failure seen on one pass only, or not on every pass, is Red: it cannot be confirmed as protection.
+   Orange: some sector recovered only by an alternate read.
+   Yellow: every sector recovered, but some only on some passes.
+   Green: every sector read cleanly on every pass. */
+function readBadgeOf(layout){
+  let red=0,blue=0,orange=0,yellow=0,n=0;
+  for(const tl of (Array.isArray(layout)?layout:[])){
+    for(const q of ((tl&&tl.sectors)||[])){
+      if(q.orphan)continue;
+      n++;
+      if(q.lost||!q.hasData||q.short||(!q.dOk&&(q.weak||!q.idOk))){red++;continue}
+      if(!q.dOk){if(q.sameBad)blue++;else red++;continue}
+      if(q.viaAlt)orange++;
+      else if(q.borrowed||!q.idOk)yellow++;
+    }
+  }
+  if(!n)return null;
+  const badge=red?'red':blue?'blue':orange?'orange':yellow?'yellow':'green';
+  return {badge,n,red,blue,orange,yellow};
+}
 function decodeAll(src,best){
   const map=new Map(),kind=best.kind,anoms=[],layout=[];
   let lastCell=best.cell;
@@ -6564,6 +6594,7 @@ function trackLayout(t,all){
        the data is good, so it is shown as OK (the alternate-clock note is informational only) */
     if(e.sec&&!e.dOk&&e.idOk){for(const arr of all)for(const q of arr)if(q!==e.sec&&q.ok&&q.c===e.c&&q.h===e.h&&q.r===e.r){viaAlt=true;break}}
     if(e.sec&&!e.dOk&&!viaAlt){for(const q of others){if(q!==e.sec&&q.c===e.c&&q.h===e.h&&q.r===e.r&&!dataEq(q.data,e.sec.data)){weak=true;break}}}
+    let sameBad=false;if(e.sec&&!e.dOk&&!weak&&!viaAlt){const same=others.filter(q=>q!==e.sec&&q.c===e.c&&q.h===e.h&&q.r===e.r);sameBad=same.length>=1&&same.length+1===all.length&&same.every(q=>dataEq(q.data,e.sec.data))}
     const end=e.hasData?e.dEnd:e.idEnd;
     const over=nx!=null&&e.hasData?e.dEnd-nx:0;              /* bits by which the data field runs into the next sector */
     const f=v=>Math.round(v/cells*100000)/100000;
@@ -6576,7 +6607,7 @@ function trackLayout(t,all){
       if(k>=2){kept=k-2;real=Math.min(real,e.dAt+16*(4+kept+2))}
       else kept=Math.max(0,Math.floor((nx-e.dAt)/16)-6);
     }
-    out.push({c:e.c,h:e.h,r:e.r,n:e.n,size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,deleted:!!e.deleted,weak,short:isShort,
+    out.push({c:e.c,h:e.h,r:e.r,n:e.n,size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed,sameBad,deleted:!!e.deleted,weak,short:isShort,
       keptBytes:kept,
       a:f(e.at),b:f(e.idEnd),c0:e.hasData?f(e.dAt):null,d:f(real),lba:-1});
   });
@@ -6642,7 +6673,8 @@ function trackLayoutGen(kind,t,all){
     /* Amiga: this revolution's copy failed its checksum, but another revolution / clock-recovery pass read the same sector with valid header and data checksums: the data is good (the image uses that copy) */
     if(kind==='amiga'&&e.sec&&!e.dOk&&e.idOk){for(const q of others){if(q!==e.sec&&q.ok&&keyOf(kind,t,q)===e.k){viaAlt=true;break}}}
     if(e.sec&&!e.dOk&&!viaAlt){for(const q of others){if(q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k&&!dataEq(payload(q),payload(e.sec))){weak=true;break}}}
-    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,deleted:false,weak,short:false,keptBytes:e.size,
+    let sameBad=false;if(e.sec&&!e.dOk&&!weak&&!viaAlt){const same=others.filter(q=>q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k);sameBad=same.length>=1&&same.length+1===all.length&&same.every(q=>dataEq(payload(q),payload(e.sec)))}
+    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed,sameBad,deleted:false,weak,short:false,keptBytes:e.size,
       a:f(e.at),b:f(e.idEnd),c0:e.hasData?f(e.dAt):null,d:f(e.hasData?e.dEnd:e.idEnd),lba:-1,
       gs:e.gs!==undefined?f(Math.min(e.gs,e.at)):undefined,gn:e.gn,hs:!!e.hs,hn:e.hn});
   }
@@ -6807,8 +6839,8 @@ function assembleLoose(entries){
 function assembleFixed(kind,map){
   let total,size,name,idx,tracks=0;
   if(kind==='amiga'){
-    let spt=11;for(const {s} of map.values())if(s.sec>=11)spt=22;
-    total=160*spt;size=512;name='disk.adf';idx=s=>s.track*spt+s.sec;
+    let spt=11;{/* Sectors per track comes from the checksum-verified sectors only, as the most common count per track (as the probe does). A single bad address field numbered 11+ must not switch the whole disk to 22 sectors. */const perT=new Map();let anyOk=false;for(const {s} of map.values())if(s.ok){anyOk=true;if(!perT.has(s.track))perT.set(s.track,new Set());perT.get(s.track).add(s.sec)}if(anyOk){const hist=new Map();for(const st of perT.values())hist.set(st.size,(hist.get(st.size)||0)+1);let mv=0,mc=0;for(const [v,c] of hist)if(c>mc||(c===mc&&v>mv)){mv=v;mc=c}spt=mv>=17?22:11}else{for(const {s} of map.values())if(s.sec>=11)spt=22}}
+    total=160*spt;size=512;name='disk.adf';idx=s=>s.sec>=spt?-1:s.track*spt+s.sec;
     const img=new Uint8Array(total*size),filled=new Uint8Array(total);
     for(const {s} of map.values()){const l=idx(s);if(l<0||l>=total)continue;img.set(s.data,l*size);filled[l]=s.ok?1:2}
     const ra=fin(img,filled,total,size,name,'160 tracks × '+spt+' sectors × 512 B (AmigaDOS '+(spt===22?'HD':'DD')+')',s=>{const t=Math.floor(s/spt);return 'T'+(t>>1)+'.'+(t&1)+' S'+(s%spt)});
@@ -7956,7 +7988,7 @@ function convert(ab,name,extra){
   const covered=new Set(src.tracks.map(t=>t.cyl+'.'+t.head)).size;
   const report=summarize(src,best,res,covered,anoms);if(synth)report.push(syntheticRow(synth));
   if(src.label==='G64'){try{for(const r of g64DensityRows(src))report.push(r)}catch(_){}}
-  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:'MFM sector image',amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0};
+  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:'MFM sector image',amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,readBadge:readBadgeOf(dec.layout),tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0};
 }
 /* cheap structural parse for the file list (DMK / TD0 only) */
 function peek(b,name){const k=detect(b,name);if(k==='DMK')return parseDMK(b,name);if(k==='TD0')return parseTD0(b);return null}
@@ -10335,7 +10367,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.2'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.3'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10530,7 +10562,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     const q=library.filter.trim().toLowerCase(),cmp=LIB_SORTS[library.sort]||LIB_SORTS.name;
     const idx=[];
     const show=library.show||'all';
-    const pass=it=>{const r=it.result;switch(show){case 'problems':return !!r&&r.status!=='ok';case 'error':return !!r&&r.status==='error';case 'warn':return !!r&&r.status==='warn';case 'clean':return !!r&&r.status==='ok';case 'pending':return !r;default:return true}};
+    const pass=it=>{const r=it.result;switch(show){case 'problems':return !!r&&r.status!=='ok'&&r.status!=='blank';case 'error':return !!r&&r.status==='error';case 'warn':return !!r&&r.status==='warn';case 'clean':return !!r&&r.status==='ok';case 'pending':return !r;default:return true}};
     library.items.forEach((it,i)=>{if(!pass(it))return;if(!q||(it.rel+' '+it.name+' '+it.ext+' '+libEncoding(it)+' '+libFilesystem(it)+' '+libDetails(it)+' '+(it.info||'')+' '+(it.result?it.result.errors.map(e=>e.msg).join(' '):'')).toLowerCase().includes(q))idx.push(i)});
     if(library.sort==='unmapped'){
       idx.sort((x,y)=>{const a=libUnm(library.items[x]),b=libUnm(library.items[y]);
@@ -10575,7 +10607,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       return half+' · '+group(list.length?list:[{n:g.spt,sz:d.bps}]);
     }catch(_){return ''}
   }
-  const itGeo=it=>{const g=it.geo&&it.geo!=='-'?it.geo:(it.result&&it.result.geo)||'';return g};
+  const itGeo=it=>{if(it.result&&it.result.blank)return 'unformatted, no sectors decoded';const g=it.geo&&it.geo!=='-'?it.geo:(it.result&&it.result.geo)||'';return g};
   function libDetailsRaw(it){
     const geo=itGeo(it),cat=(a,b)=>b?(a?a+' · '+b:b):a;
     if(it.kind==='kf'){if(it.kfHdr)return cat(it.kfHdr,geo);const g=it.geom;return cat(g?'KryoFlux · '+g.cyl+' cyl × '+g.sides+' side'+(g.sides===1?'':'s')+' · '+it.tracks+' track files':'KryoFlux · '+it.tracks+' track file'+(it.tracks===1?'':'s'),geo)}
@@ -11010,7 +11042,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     const add=(sev,kind,msg)=>{if(!errs.some(e=>e.kind===kind&&e.msg===msg))errs.push({sev,kind,msg})};
     const live=entries.filter(f=>!f.directory&&!f.deleted);
     const fsName=d.valid?(d.fatType+(d.platform?' · '+d.platform:'')):(d.formatLabel||'Unrecognised / raw image');
-    const r={fsType:d.fsType||'',geoTxt:(d.spt&&d.heads&&d.bps&&d.total)?Math.round(d.total/(d.spt*d.heads))+' cyl × '+d.heads+' head'+(d.heads===1?'':'s')+' × '+d.spt+' sec × '+d.bps+' B':'',geo:geoSummary(),fs:fsName,encoding:detectedEncoding(d),filesystem:detectedFilesystem(d),vol:d.volLabel||'',files:live.length,dirs:entries.filter(f=>f.directory).length,deleted:entries.filter(f=>f.deleted).length,
+    const r={fsType:d.fsType||'',geoTxt:(d.spt&&d.heads&&d.bps&&d.total)?Math.round(d.total/(d.spt*d.heads))+' cyl × '+d.heads+' head'+(d.heads===1?'':'s')+' × '+d.spt+' sec × '+d.bps+' B':'',geo:geoSummary(),fs:fsName,encoding:detectedEncoding(d),readBadge:(fluxInfo&&!fluxInfo.blank&&fluxInfo.readBadge)||null,filesystem:detectedFilesystem(d),vol:d.volLabel||'',files:live.length,dirs:entries.filter(f=>f.directory).length,deleted:entries.filter(f=>f.deleted).length,
              container:(retroInfo&&retroInfo.container)||'',flux:null,errors:errs,failed:false,serial:d.serial||'',badSectors:0,badSectorsInFiles:0,badSectorsOutsideFiles:0};
     try{r.usage=usageStats(d,entries,live)}catch(_){r.usage=null}
     try{
@@ -11140,10 +11172,10 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   }
   function finishResult(r){
     r.nErr=r.errors.filter(e=>e.sev==='error').length;r.nWarn=r.errors.filter(e=>e.sev==='warn').length;
-    r.status=r.failed||r.nErr?'error':r.nWarn?'warn':'ok';
+    r.blank=!!(fluxInfo&&fluxInfo.blank);r.status=r.failed||r.nErr?'error':r.nWarn?'warn':r.blank?'blank':'ok';
     r.dataSafety=fileDataAssessment(disk,r);
     const infoParts=[];if(r.vol)infoParts.push('“'+r.vol+'”');if(r.serial)infoParts.push('S/N '+r.serial);if(r.files||r.dirs)infoParts.push(fmt(r.files)+' file'+(r.files===1?'':'s'));
-    r.info=r.failed?'Could not decode':infoParts.join(' · ');
+    r.info=r.failed?'Could not decode':(r.status==='blank'?'Unformatted · no sectors decoded':infoParts.join(' · '));
     const u=!r.failed&&r.usage;
     if(u){
       if(r.files&&u.cap){const pc=u.used/u.cap*100;r.info+=' · '+sizeFmt(u.used)+' of '+sizeFmt(u.cap)+' ('+(pc>0&&pc<1?'<1':Math.round(pc))+'%)'}
@@ -11222,7 +11254,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   const statusScore=it=>it.result?it.result.nErr*1000+it.result.nWarn:-1;
   const shortIssue=r=>{const e=r.errors.filter(x=>x.sev==='error').concat(r.errors.filter(x=>x.sev==='warn'));return e.length?e[0].msg+(e.length>1?'  (+'+(e.length-1)+' more)':''):''};
   const issueTooltip=it=>{const r=it.result;if(!r)return '';return [r.info].concat(r.detail||[],r.errors.map(e=>(e.sev==='error'?'✖ ':e.sev==='info'?'ⓘ ':'⚠ ')+e.msg)).join('\n')};
-  const dotClass=it=>!it.result?(it.failed?' bad':''):(it.result.status==='error'?' bad':it.result.status==='warn'?' warn':' seen');
+  const dotClass=it=>!it.result?(it.failed?' bad':''):(it.result.status==='error'?' bad':it.result.status==='warn'?' warn':it.result.status==='blank'?' blank':' seen');
   const fileDataIcon=it=>{
     const r=it&&it.result,ds=r&&r.dataSafety;
     if(!r||r.status!=='error')return '';
@@ -11256,7 +11288,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   }
   function reportHtml(m){
     const E=esc,when=new Date(m.generated).toLocaleString(),s=m.summary,analyzed=s.total-s.pending;
-    const badge=st=>'<span class="b '+st+'">'+({error:'Errors',warn:'Warnings',ok:'OK',pending:'Not analyzed'}[st])+'</span>';
+    const badge=st=>'<span class="b '+st+'">'+({error:'Errors',warn:'Warnings',ok:'OK',blank:'Unformatted',pending:'Not analyzed'}[st])+'</span>';
     const card=(n,l,c)=>'<div class="card '+c+'"><b>'+fmt(n)+'</b><span>'+l+'</span></div>';
     const rowsHtml=m.images.map(x=>{
       const iss=x.issues.map(i=>'<li class="'+i.severity+'"><span>'+(i.severity==='error'?'Error':i.severity==='info'?'Info':'Warning')+'</span> '+E(i.message)+'</li>').join('');
@@ -11746,6 +11778,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
           }else outs.push({fmt:'files',skipped:true,reason:'none of the '+list.length+' file(s) could be read'+(fails[0]?' ('+fails[0]+')':'')});
         }
       }
+    if(want.png&&(opt.pngBoth||opt.pngEach)){try{outs.push(...exPngOutputs(it,opt))}catch(e){rec.notes.push('PNG: '+e.message)}}
     }catch(e){rec.status='failed';rec.notes.push('Could not decode: '+e.message)}
     finally{fluxInfo=saved.fluxInfo;currentName=saved.currentName;retroInfo=saved.retroInfo;bytes=saved.bytes;view=saved.view;disk=saved.disk}
     return {rec,outs};
@@ -11787,6 +11820,34 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   /* ---- the run ---- */
   let exportRunning=false,exportCancel=false;
   const exDelay=ms=>new Promise(r=>setTimeout(r,ms));
+  function exPngOutputs(it,opt){
+    const outs=[],base=exSafeSeg(exBase(it)),prevK=galOutScale,prevThin=galStrokeThin,prevAlign=galAlignOverride;
+    const S=[500,1000,2000].includes(+opt.pngSize)?+opt.pngSize:1000;   /* output size per side */
+    /* drawn at twice the output size (capped at 2000 px) and resampled down: smoother edges, thin sector gaps and track lines stay crisp */
+    const inner=S<=1000?2*S:S;
+    let cap={};
+    galOutScale=inner/480; galStrokeThin=true; galCapture={}; galAlignOverride=opt.pngAligned?'aligned':'rec';
+    try{ galDrawThumbOffscreen(it); cap=galCapture||{}; }
+    finally{ galOutScale=prevK; galStrokeThin=prevThin; galAlignOverride=prevAlign; galCapture=null; }
+    const down=c=>{const o=document.createElement('canvas');o.width=S;o.height=S;const x=o.getContext('2d');
+      x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.fillStyle='#ffffff';x.fillRect(0,0,S,S);x.drawImage(c,0,0,S,S);return o};
+    const small=(cap.sides||[]).map(c=>c?down(c):null), sides=small.filter(Boolean);
+    if(!sides.length)return [{fmt:'png',skipped:true,reason:'no sector map could be drawn for this image'}];
+    const dataOf=c=>{const s=c.toDataURL('image/png').split(',')[1];return Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))};
+    if(opt.pngBoth){
+      let img=sides[0], note='single-sided disk: one '+S+' px image';
+      if(sides.length===2){
+        img=document.createElement('canvas');img.width=2*S;img.height=S;
+        const x=img.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,2*S,S);x.drawImage(small[0],0,0);x.drawImage(small[1],S,0);
+        note='both sides, side 0 left and side 1 right, '+S+' px per side';
+      }
+      outs.push({fmt:'png',rel:'png/'+base+'.png',data:dataOf(img),note});
+    }
+    if(opt.pngEach){
+      small.forEach((c,h)=>{if(c)outs.push({fmt:'png',rel:'png/'+base+'_side'+h+'.png',data:dataOf(c),note:'side '+h+', '+S+' × '+S+' px'})});
+    }
+    return outs;
+  }
   async function runExport(items,root,want,opt,dirHandle){
     const recs=[],used=new Set(),stamp=new Date().toISOString();
     const name0=exSafeSeg((root||'images').replace(/^Selected files$/,'selected-images'))+'-export';
@@ -11843,7 +11904,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
               validity:rec.validity&&rec.validity.label||'Not verified',validity_note:rec.validity&&rec.validity.note||'Not verified: no validity assessment was available.'};
             if(opt.hash)ro.sha256=await exSha(o.data);
             const list=[{path,data:o.data,mtime:it.mtime||0}];
-            if(!/\.errors\.txt$/i.test(o.rel||'')){
+            if(!/\.errors\.txt$/i.test(o.rel||'')&&o.fmt!=='png'){
               const notePath=unique(path+'.validity.txt',false);
               ro.validity_note_path=notePath;
               list.push({path:notePath,data:exValidityText(rec,it,{fmt:o.fmt,path,note:o.note}),mtime:it.mtime||0});
@@ -11909,19 +11970,19 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   $('expCancel').onclick=()=>{if(exportRunning){exportCancel=true;$('expCancel').textContent='Stopping…';$('expCancel').disabled=true}else closeExport()};
   $('expStart').onclick=async()=>{
     if(exportRunning||!library)return;
-    const want={img:$('expImg').checked,imd:$('expImd').checked,hfe:$('expHfe').checked,dsk:$('expDsk').checked,dc42:$('expDc42').checked,vzd:$('expVzd').checked,vzdold:$('expVzdOld').checked,files:$('expFiles').checked};
+    const want={img:$('expImg').checked,imd:$('expImd').checked,hfe:$('expHfe').checked,dsk:$('expDsk').checked,dc42:$('expDc42').checked,vzd:$('expVzd').checked,vzdold:$('expVzdOld').checked,files:$('expFiles').checked,png:$('expPngBoth').checked||$('expPngEach').checked};
     const res=$('expResult');
     if(!Object.values(want).some(Boolean)){res.innerHTML='<div class="exp-msg bad">Choose at least one output format.</div>';return}
     const sc=$('expScSel').checked?'selected':$('expScShown').checked?'shown':'all',idxs=library.single?[0]:expIdx(sc);
     if(!idxs.length){res.innerHTML='<div class="exp-msg bad">There are no images in that scope.</div>';return}
-    const opt={keepDirs:!library.single&&$('expKeep').checked,manifest:$('expManifest').checked,hash:$('expHash').checked,badMode:$('expBadMode').value};
+    const opt={keepDirs:!library.single&&$('expKeep').checked,manifest:$('expManifest').checked,hash:$('expHash').checked,badMode:$('expBadMode').value,pngBoth:$('expPngBoth').checked,pngEach:$('expPngEach').checked,pngAligned:$('expPngAligned').checked,pngSize:+$('expPngSize').value};
     let dirHandle=null,notes=[];
     if($('expOutDir').checked){
       try{dirHandle=await window.showDirectoryPicker({mode:'readwrite'})}
       catch(e){if(e&&e.name==='AbortError')return;notes.push('Writing to a folder is not available here ('+(e&&e.message||e)+'), so a ZIP was created instead.')}
     }
     exportRunning=true;exportCancel=false;
-    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expVzd','expVzdOld','expFiles','expOutZip','expOutDir','expKeep','expManifest','expHash','expBadMode'];
+    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expVzd','expVzdOld','expFiles','expPngBoth','expPngEach','expPngAligned','expPngSize','expOutZip','expOutDir','expKeep','expManifest','expHash','expBadMode'];
     ctl.forEach(id=>$(id).disabled=true);$('expCancel').disabled=false;$('expCancel').textContent='Stop';
     res.innerHTML='';$('expProg').classList.remove('hidden');renderLibrary();
     let out,err=null;
@@ -12359,8 +12420,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       const recCyl = params.recCyl || drawCylinders;
       const side = (params.side != null) ? params.side : 0;
 
-      const radialWidth = Math.max(1.5, W / 240);        // ≈2 px on a 480 wide canvas
-      const arcWidth = Math.max(0.5, W / 960);           // ≈0.5 px — thin cylinder dividers
+      const radialWidth = galStrokeThin ? Math.max(1, W / 560) : Math.max(1.5, W / 240);        // ≈2 px on a 480 wide canvas
+      const arcWidth = galStrokeThin ? Math.max(0.8, W / 700) : Math.max(0.5, W / 960);           // ≈0.5 px — thin cylinder dividers
 
       // Per-cylinder band geometry helper, returns [roV, riV, count] in viewBox units.
       const band = (c) => {
@@ -12413,14 +12474,9 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       if(totalC > 0){
         ctx.strokeStyle = gridColor;
         ctx.globalAlpha = 0.9;
-        ctx.lineWidth = arcWidth;
+        ctx.lineWidth = recTracks ? Math.max(0.8, W / 700) : arcWidth;
         ctx.beginPath();
-        if(recTracks){
-          // Just the outermost boundary of the recorded wedges.
-          const [roV] = band(0);
-          const ro = toPx(roV);
-          ctx.moveTo(ro, 0); ctx.arc(0,0,ro,0,2*Math.PI);
-        } else {
+        {
           // One arc at every cylinder band (top + inner edge of the last).
           let lastRi = null;
           for(let c = 0; c < totalC; c++){
@@ -13119,12 +13175,13 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   // through LOD.canvas; setting lodSector() to return false makes it fall through to
   // the normal fill path, so the thumbnail pixels match the viewer output exactly.
   // No DOM touch, no SVG path strings, no PNG encoding (JPEG 0.85 instead of PNG).
+  let galOutScale = 0, galCapture = null, galAlignOverride = null, galStrokeThin = false; /* PNG export: scale of the 480 px render, and a hook that returns the side canvases */
   function galDrawThumbOffscreen(itemRef){
     const d = disk; if(!d) return false;
     // Thumbnails always render with the gallery's alignment, which may
     // differ from the viewer's current recAlign. Swap for the render
     // and restore on exit so recLayoutOf() picks the gallery mode.
-    const _savedAlign = recAlign; recAlign = galRecAlign;
+    const _savedAlign = recAlign; recAlign = galAlignOverride || galRecAlign;
     try { return _galDrawThumbOffscreenInner(itemRef, d); } finally { recAlign = _savedAlign; }
   }
   function _galDrawThumbOffscreenInner(itemRef, d){
@@ -13171,7 +13228,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       } else { recLayout = null; recTracks = null; }
     } catch(_) { recLayout = null; recTracks = null; }
     const headCount = (recTracks ? Math.min(2, recHeads) : ((isUfs || isMac) ? g.heads : d.heads));
-    const sideW = 480, sideH = 480;
+    const K = galOutScale || 1, sideW = 480 * K, sideH = 480 * K;
     const sides = [null, null];
     for(let h = 0; h < Math.min(2, headCount); h++){
       const c = document.createElement('canvas');
@@ -13195,6 +13252,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
         if(!sides[h]) continue;
         LOD.canvas = sides[h];
         galThumbPaintBackdrop(sides[h]);
+        if(K !== 1){ try { sides[h].getContext('2d').setTransform(K, 0, 0, K, 0, 0); } catch(_){} }
         if(recTracks){
           // Flux / recorded path: real inter-sector gaps, honors recAlign.
           try { drawRecordedCanvas(h, recTracks, recCyl, outer, inner, densityLevels, recSize); } catch(_) {}
@@ -13230,6 +13288,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(sides[0] && sides[1]){ ctx.drawImage(sides[0], 0, 0); ctx.drawImage(sides[1], sideW, 0); }
     else if(sides[0]) ctx.drawImage(sides[0], sideW/2, 0);
     else if(sides[1]) ctx.drawImage(sides[1], sideW/2, 0);
+    if(galCapture){ galCapture.sides = sides.slice(); galCapture.out = out; return true; }
     try { galThumbs.set(itemRef, out.toDataURL('image/jpeg', 0.85));
           try { if(itemRef) itemRef.thumbSides = (sides[0] && sides[1]) ? 2 : 1; } catch(_){}
           return true;
@@ -13345,6 +13404,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 
 
 
+  const READ_BADGE_SYM={yellow:'\u25B2',orange:'\u25A0',red:'\u2716',blue:'\u25C6'};
+  const READ_BADGE_TIP={green:'Good: every sector read cleanly on every pass',yellow:'Usable: every sector recovered, some only on some passes',orange:'Re-record: some sectors recovered only by fallback methods, or the data disagrees between passes',red:'Damaged: some sectors could not be recovered',blue:'Protected: the errors repeat identically on every pass'};
   const LIB_COLS=[
     {key:'sel',label:'',w:36},
     {key:'name',label:'Name',w:340,sort:'name'},
@@ -13431,7 +13492,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
           case 'name':return '<td class="c-name" title="'+esc((it.rel?it.rel+'/':'')+it.name)+'"><span class="lib-dot'+dotClass(it)+(it.result||!it.info?'':' seen')+'" aria-hidden="true"></span>'+esc(it.name)+'</td>';
           case 'rel':return '<td class="c-rel" title="'+esc(it.rel)+'">'+esc(it.rel)+'</td>';
           case 'ext':return '<td><span class="badge">'+esc(it.kind==='kf'?'KF':it.ext.toUpperCase())+'</span></td>';
-          case 'encoding':{const v=libEncoding(it);return '<td class="c-det" title="'+esc(v||'Analyze the image to detect its track encoding')+'">'+(v?esc(v):'')+'</td>'}
+          case 'encoding':{const v=libEncoding(it);const rb=v&&it.result&&!it.result.failed?it.result.readBadge:null;const cls=rb&&rb.badge!=='green'?' rb-'+rb.badge:'';const sym=cls?'<span class="rb-sym" aria-hidden="true">'+READ_BADGE_SYM[rb.badge]+'</span>':'';const tip=v?(rb?v+' \u00b7 '+READ_BADGE_TIP[rb.badge]:v):'Analyze the image to detect its track encoding';return '<td class="c-det'+cls+'" title="'+esc(tip)+'">'+(v?sym+esc(v):'')+'</td>'}
           case 'filesystem':{const v=libFilesystem(it);return '<td class="c-det" title="'+esc(v||'Analyze the image to detect its filesystem')+'">'+(v?esc(v):'')+'</td>'}
           case 'details':{const t=libDetails(it);return '<td class="c-det" title="'+esc(t)+'">'+esc(t)+'</td>'}
           case 'size':return '<td class="c-num">'+esc(sizeFmt(it.size))+'</td>';
@@ -13442,8 +13503,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
           case 'date':return '<td class="c-num" title="'+(it.mtime?esc(new Date(it.mtime).toLocaleString()):'')+'">'+esc(libDate(it.mtime))+'</td>';
           case 'info':{const r=it.result;
             if(!r){const t=it.failed?'Could not decode':(it.info||'');return '<td class="c-info'+(it.failed?' bad':'')+'" title="'+esc(t)+'">'+fileDataIcon(it)+(t?esc(t):'<span class="muted">not analyzed yet</span>')+'</td>'}
-            const lab=r.status==='error'?(r.failed?'FAILED':r.nErr+' ERR'):r.status==='warn'?r.nWarn+' WARN':'OK';
-            const txt=r.status==='ok'?r.info:shortIssue(r)+(r.failed?'':'  ·  '+r.info);
+            const lab=r.status==='error'?(r.failed?'FAILED':r.nErr+' ERR'):r.status==='warn'?r.nWarn+' WARN':r.status==='blank'?'UNFORMATTED':'OK';
+            const txt=r.status==='ok'||r.status==='blank'?r.info:shortIssue(r)+(r.failed?'':'  ·  '+r.info);
             return '<td class="c-info" title="'+esc(issueTooltip(it))+'"><span class="st '+r.status+'">'+esc(lab)+'</span>'+fileDataIcon(it)+esc(txt)+'</td>'}
         }
       };
@@ -13565,9 +13626,9 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     {const ft=fluxInfo&&fluxInfo.tags?dc42Info():null;if(ft&&ft.fromFlux){const S=dc42TagSummary();const nBad=S&&S.mfs?S.badFile.length+S.badFork.length:0;chips.push([(S&&S.file?S.file+' file-tagged sector'+(S.file===1?'':'s'):'no file-number tags')+' · sector tags from flux'+(S&&S.unreliable?' · '+S.unreliable+' unreliable':'')+(nBad?' · '+nBad+' tag'+(nBad===1?'':'s')+' disagree with the '+(S.kind==='HFS'?'catalog':'directory'):''),nBad>0||!!(S&&S.unreliable)])}}
     {const dc=retroInfo.hint&&retroInfo.hint.dc42;if(dc){if(dc.fmtLabel)chips.push([dc.fmtLabel,false]);chips.push(['data checksum '+(dc.truncated&&dc.calcData===null?'unverified':dc.dataOk?'OK':'mismatch'),!dc.dataOk]);if(dc.tagSize){const S=dc42TagSummary();const nBad=S&&S.mfs?S.badFile.length+S.badFork.length:0;chips.push([(S&&S.file?S.file+' file-tagged sector'+(S.file===1?'':'s'):'no file-number tags')+' · tag checksum '+(dc.calcTag===null?'unverified':dc.tagOk?'OK':'mismatch')+(nBad?' · '+nBad+' tag'+(nBad===1?'':'s')+' disagree with the '+(S.kind==='HFS'?'catalog':'directory'):''),!dc.tagOk||nBad>0])}}}
     {const vi=retroInfo.hint&&retroInfo.hint.vzInfo;if(vi){chips.push([vi.cyl+' tracks × 16 × 128 B'+(vi.interleave?' · '+vi.interleave+':1 interleave':''),false]);if(vi.repaired)chips.push([vi.repaired+' sector'+(vi.repaired===1?'':'s')+' recovered from CR LF damage',false]);if(vi.missing.length)chips.push([vi.missing.length+' sector'+(vi.missing.length===1?'':'s')+' missing',true]);if(vi.bad.length)chips.push([vi.bad.length+' checksum mismatch'+(vi.bad.length===1?'':'es'),true])}}
-    if(fluxInfo){chips.push([fluxInfo.container||'Flux image',false]);if(fluxInfo.summary)chips.push([fluxInfo.summary,!!fluxInfo.bad.size])}
+    if(fluxInfo){chips.push([fluxInfo.container||'Flux image',false,fluxInfo.readBadge&&fluxInfo.readBadge.badge!=='green'?'rb-'+fluxInfo.readBadge.badge:'']);if(fluxInfo.summary)chips.push([fluxInfo.summary,!!fluxInfo.bad.size])}
     {const vi=retroInfo.hint&&retroInfo.hint.vzInfo,bx=$('fcVzStd');if(bx){bx.classList.toggle('hidden',!vi);if(vi)$('vzStdNote').textContent=(vi.len===vi.cyl*2480-15||vi.len===vi.cyl*2480-16)?'source is already in the 2,480-byte track layout':vi.len===vi.cyl*2464?'source is the early 98,560-byte layout':'source: '+fmt(vi.len)+' B, '+(vi.pitch?vi.pitch.toLocaleString('en-US')+' B per track':'layout detected')}}
-    $('fcNotes').innerHTML=chips.map(c=>'<span class="fc-chip'+(c[1]?' warn':'')+'">'+esc(c[0])+'</span>').join('');
+    $('fcNotes').innerHTML=chips.map(c=>'<span class="fc-chip'+(c[1]?' warn':'')+(c[2]?' '+c[2]:'')+'">'+esc(c[0])+'</span>').join('');
     document.querySelector('.shell').classList.add('loaded');
     document.title=shownName+' · FloppoScope';
     window.scrollTo({top:0});
@@ -13726,7 +13787,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     if(ab.byteLength<512)throw Error('Image is smaller than one sector.');
     fluxInfo=null;
     {let f=null;try{f=FluxDisk.convert(ab,name,extra)}catch(err){throw Error('Flux decoding failed: '+err.message)}
-     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0,hint:f.hint||null};
+     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,readBadge:f.readBadge||null,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0,hint:f.hint||null};
        const base=f.kind==='KF'?'KryoFlux disk':name.replace(/\.[^.\/]*$/,'');name=base+'.'+String(f.name||'disk.img').split('.').pop()}}
     currentName=name;retroInfo={container:'',hint:{},note:''};
     if(wrap){retroInfo.container=wrap.container;retroInfo.note=wrap.note}
@@ -14428,6 +14489,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   /* an unreadable sector: hatched in recorded layouts (no data read) or a whole sector of the repeated -=[BAD SECTOR]=- marker in an image */
   function isUnrEl(el){return (el.getAttribute('data-glean-id')||'').indexOf('rec-nodata-')===0||el.getAttribute('data-unr')==='1'}
   /* Human-readable label for a recognised sector-fill pattern. */
+  function isFatDisk(x){return !!(x&&/^FAT/.test(String(x.fatType||'')))}
+  function noAmigaFill(x){if(isFatDisk(x)||isFatDisk(disk))return true;try{if(bytes&&bytes.length>=90){const s54=String.fromCharCode(...bytes.subarray(54,62)),s82=String.fromCharCode(...bytes.subarray(82,90));if(/^FAT1[26]/.test(s54)||/^FAT32/.test(s82))return true}}catch(_){}return false}
   function fillLabel(k,sig){
     if(!k)return'';
     if(k==='CBM')return'Commodore 1541 empty (byte 0 = $'+(sig||'??')+', then $01 fill)';
@@ -14473,7 +14536,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
         else if(f6count===byteCount)fillKind='F6';
         else if(e5count===byteCount)fillKind='E5';
         else if(ffCount===byteCount)fillKind='FF';
-        else if(byteCount>=16&&(byteCount&3)===0){
+        else if(byteCount>=16&&(byteCount&3)===0&&!noAmigaFill(d)){
           const p0=bytes[start],p1=bytes[start+1],p2=bytes[start+2],c0=bytes[start+3];
           let okInc=true, okRep=true;
           for(let i=0;i<byteCount;i+=4){
@@ -14749,16 +14812,32 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   let recAlign='rec',alignCache=null;
   function fluxLayoutBase(){return fluxInfo&&fluxInfo.layout&&fluxInfo.layout.tracks&&fluxInfo.layout.tracks.length?fluxInfo.layout:null}
   function alignLayout(L){
-    const key=(q,i)=>q.lba>=0?q.lba:1e6+(q.sn!==undefined?q.sn:q.r!==undefined?q.r:0)*1000+i;
-    /* each track is stretched to a full circle: n sectors get slots of 1/n, with sector 0 at the top */
+    /* aligned view. Fixed-format disks (most tracks share one sector count, e.g. Amiga, IBM PC): every ring has the same number of slots, a sector sits in the slot for its own sector number, and a missing sector leaves an empty slot instead of pulling later sectors out of place.
+       Variable-format disks (Mac GCR zones, C64 zones, ...): each track is its own full circle of sectors in logical order, so every track is symmetrical and starts at the top. */
+    const idOf=q=>typeof q.sn==='number'?q.sn:typeof q.r==='number'?q.r:null;
+    const key=(q,i)=>q.lba>=0?q.lba:1e6+(idOf(q)??0)*1000+i;
+    const hist=new Map(),ids=[];
+    for(const t of L.tracks){if(t.sectors.length)hist.set(t.sectors.length,(hist.get(t.sectors.length)||0)+1);for(const q of t.sectors){const v=idOf(q);if(v!==null)ids.push(v)}} /* tracks with no decodable sectors do not set the disk's sector count */
+    let modeN=0,modeC=0;for(const [v,c] of hist)if(c>modeC||(c===modeC&&v>modeN)){modeN=v;modeC=c}
+    const nTracks=L.tracks.filter(t=>t.sectors.length).length||1;
+    const fixedFmt=modeC>=0.75*nTracks;
+    const useIds=fixedFmt&&ids.length>0,minId=useIds?Math.min(...ids):0,n=Math.max(1,modeN);
+    const place=(q,base,w)=>{
+      const a=base+0.054*w,b=a+0.013*w,hasD=q.hasData&&q.c0!==null&&q.c0!==undefined;
+      return Object.assign({},q,{_p:{a:q.a,b:q.b,c0:q.c0,d:q.d,gs:q.gs},a,b,gs:q.gs!==undefined?base:undefined,
+        c0:hasD?b+0.007*w:q.c0,d:hasD?base+0.995*w:b});
+    };
     const tracks=L.tracks.map(t=>{
-      const ord=t.sectors.map((q,i)=>({q,i,k:key(q,i)})).sort((x,y)=>x.k-y.k||x.i-y.i).map(o=>o.q);
-      const w=1/(ord.length||1);
-      const sectors=ord.map((q,i)=>{
-        const base=i*w,a=base+0.054*w,b=a+0.013*w,hasD=q.hasData&&q.c0!==null&&q.c0!==undefined;
-        return Object.assign({},q,{_p:{a:q.a,b:q.b,c0:q.c0,d:q.d,gs:q.gs},a,b,gs:q.gs!==undefined?base:undefined,
-          c0:hasD?b+0.007*w:q.c0,d:hasD?base+0.995*w:b});
-      });
+      let sectors;
+      if(!useIds){
+        const ord=t.sectors.map((q,i)=>({q,i,k:key(q,i)})).sort((x,y)=>x.k-y.k||x.i-y.i);
+        const w=1/(ord.length||1);
+        sectors=ord.map((o,r)=>place(o.q,r*w,w));
+      }else{
+        const w=1/n;
+        const ord=t.sectors.map((q,i)=>({q,i,k:key(q,i),s:idOf(q)===null?-1:idOf(q)-minId})).sort((x,y)=>x.s-y.s||x.k-y.k||x.i-y.i);
+        sectors=ord.map(o=>o.s<0||o.s>=n?o.q:place(o.q,o.s*w,w)); /* a sector number outside this disk's layout (a misread header): keep its recorded position */
+      }
       return Object.assign({},t,{sectors,tail:undefined});
     });
     return Object.assign({},L,{tracks,aligned:true});
@@ -14797,7 +14876,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
       else if(f6===n)fillKind='F6';
       else if(e5===n)fillKind='E5';
       else if(ff===n)fillKind='FF';
-      else if(n>=16&&(n&3)===0){const p0=bytes[start],p1=bytes[start+1],p2=bytes[start+2],c0=bytes[start+3];let okI=true,okR=true;for(let i=0;i<n;i+=4){if(bytes[start+i]!==p0||bytes[start+i+1]!==p1||bytes[start+i+2]!==p2){okI=false;okR=false;break}const g=bytes[start+i+3];if(g!==((c0+(i>>2))&0xFF))okI=false;if(g!==c0)okR=false;if(!okI&&!okR)break}const h=v=>v.toString(16).toUpperCase().padStart(2,'0');if(okI){fillKind='AMI3I';fillSig=h(p0)+' '+h(p1)+' '+h(p2)}else if(okR){fillKind='AMI4R';fillSig=h(p0)+' '+h(p1)+' '+h(p2)+' '+h(c0)}}
+      else if(n>=16&&(n&3)===0&&!noAmigaFill(disk)){const p0=bytes[start],p1=bytes[start+1],p2=bytes[start+2],c0=bytes[start+3];let okI=true,okR=true;for(let i=0;i<n;i+=4){if(bytes[start+i]!==p0||bytes[start+i+1]!==p1||bytes[start+i+2]!==p2){okI=false;okR=false;break}const g=bytes[start+i+3];if(g!==((c0+(i>>2))&0xFF))okI=false;if(g!==c0)okR=false;if(!okI&&!okR)break}const h=v=>v.toString(16).toUpperCase().padStart(2,'0');if(okI){fillKind='AMI3I';fillSig=h(p0)+' '+h(p1)+' '+h(p2)}else if(okR){fillKind='AMI4R';fillSig=h(p0)+' '+h(p1)+' '+h(p2)+' '+h(c0)}}
       if(!fillKind&&n>=16){let ok=true;for(let i=1;i<n;i++){if(bytes[start+i]!==0x01){ok=false;break}}if(ok){fillKind='CBM';fillSig=bytes[start].toString(16).toUpperCase().padStart(2,'0')}}
       if(!fillKind&&n>=16&&(n&1)===0){const a=bytes[start],b=bytes[start+1];if((a===0xAA&&b===0x55)||(a===0x55&&b===0xAA)||(a===0x5A&&b===0xA5)||(a===0xA5&&b===0x5A)){let ok=true;for(let i=0;i<n;i++){if(bytes[start+i]!==((i&1)===0?a:b)){ok=false;break}}if(ok)fillKind=a.toString(16).toUpperCase().padStart(2,'0')+b.toString(16).toUpperCase().padStart(2,'0')}}
     }
@@ -17031,7 +17110,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
              if(isBadContent && i-sb<16 && bb!==sig[i-sb]) isBadContent=false;
           }
           if(zc===n)fillKind='00'; else if(f6c===n)fillKind='F6'; else if(e5c===n)fillKind='E5'; else if(ffc===n)fillKind='FF';
-          else if(n>=16&&(n&3)===0){let ok=true,c0=bytes[sb+3];for(let i=0;i<n;i+=4){if(bytes[sb+i]!==0x44||bytes[sb+i+1]!==0x4F||bytes[sb+i+2]!==0x53){ok=false;break}if(bytes[sb+i+3]!==((c0+(i>>2))&0xFF)){ok=false;break}}if(ok)fillKind='DOS'}
+          else if(n>=16&&(n&3)===0&&!noAmigaFill(disk)){let ok=true,c0=bytes[sb+3];for(let i=0;i<n;i+=4){if(bytes[sb+i]!==0x44||bytes[sb+i+1]!==0x4F||bytes[sb+i+2]!==0x53){ok=false;break}if(bytes[sb+i+3]!==((c0+(i>>2))&0xFF)){ok=false;break}}if(ok)fillKind='DOS'}
           if(!fillKind&&n>=16&&(n&1)===0){const aa=bytes[sb],bb2=bytes[sb+1];if((aa===0xAA&&bb2===0x55)||(aa===0x55&&bb2===0xAA)||(aa===0x5A&&bb2===0xA5)||(aa===0xA5&&bb2===0x5A)){let ok=true;for(let i=0;i<n;i++){if(bytes[sb+i]!==((i&1)===0?aa:bb2)){ok=false;break}}if(ok)fillKind=aa.toString(16).toUpperCase().padStart(2,'0')+bb2.toString(16).toUpperCase().padStart(2,'0')}}
         }
         const isF6 = fillKind==='F6';
