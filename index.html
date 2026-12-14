@@ -622,7 +622,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
       <!-- Tab 1: Disk Explorer -->
       <div id="disk-explorer-tab" class="tab-pane active">
         <section class="section" data-glean-id="disk-map-section">
-          <div class="sectionhead"><div><h2>Disk layout</h2><p id="mapcaption">Each square is one logical sector. Select a sector to inspect its bytes.</p></div><div class="map-head-r"><label class="unm-toggle hidden" id="unmToggleWrap" title="Dim everything except one category: bad sectors, unreadable sectors, or data not owned by any live file or folder (unmapped and deleted-file remnants)"><span id="unmToggleLabel">Show sectors</span><select id="unmMode" aria-label="Show sectors"><option value="off">All (no dimming)</option><option value="del">Deleted-file remnants</option><option value="oth">Unmapped (not deleted)</option><option value="both">Deleted + unmapped, colored separately</option><option value="err">All errors</option><option value="unr">Unreadable only</option><option value="erroth">Errors + unmapped</option></select></label><label class="unm-toggle hidden" id="recAlignWrap" title="Off: sectors at their real positions, with interleave and skew. On: sectors in logical order in equal slots, like a plain sector image; every track is stretched to a full circle (gap sizes are not to scale)"><input type="checkbox" id="recAlign" aria-label="Aligned layout"><span>Aligned layout</span></label><label class="unm-toggle hidden" id="badPulseWrap" title="How bad sectors are highlighted: a slow pulse, a small iPad-style jiggle, or nothing. Unreadable sectors stay crossed (hatched red) in every mode. Both effects run on separate overlay layers, so they cost very little CPU."><span>Bad sectors</span><select id="badMode" aria-label="Bad sector animation"><option value="pulse">Pulse</option><option value="shake">Shake</option><option value="off">Static</option></select></label><span class="zoomctl" id="zoomCtl" role="group" aria-label="Disk layout zoom and sides"><select id="sideView" aria-label="Sides shown" title="Show both sides or a single, larger side"><option value="both">Both sides</option><option value="0">Side 0 only</option><option value="1">Side 1 only</option></select><button type="button" class="btn zbtn" id="zoomOut" title="Zoom out (-)" aria-label="Zoom out">−</button><input type="range" id="zoomRange" min="0" max="100" value="0" aria-label="Zoom level" title="Zoom (Ctrl or ⌘ + mouse wheel over a disk, or trackpad pinch; drag a box to zoom in (Shift+drag when zoomed); drag to pan; double-click to zoom in/out)"><button type="button" class="btn zbtn" id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button><span id="zoomPct" class="zpct">100%</span><button type="button" class="btn zbtn" id="zoomFit" title="Fit whole disk (0)">Fit</button><button type="button" class="btn zbtn" id="zoomBox" aria-pressed="false" title="Box zoom: drag a rectangle on the disk to zoom into it. Always available with Shift+drag, and with a plain drag when the whole disk is shown. Click to keep it on while zoomed in (Esc cancels a box)">&#9634; Box</button><label class="zlink" title="Zoom and pan both sides together"><input type="checkbox" id="zoomLink" checked> Link</label></span><span id="maptype" class="badge">RAW IMAGE</span></div></div>
+          <div class="sectionhead"><div><h2>Disk layout</h2><p id="mapcaption">Each square is one logical sector. Select a sector to inspect its bytes.</p></div><div class="map-head-r"><label class="unm-toggle hidden" id="unmToggleWrap" title="Dim everything except one category: bad sectors, unreadable sectors, soft-bad sectors (FAT-marked, reads OK), or data not owned by any live file or folder (unmapped and deleted-file remnants)"><span id="unmToggleLabel">Show sectors</span><select id="unmMode" aria-label="Show sectors"><option value="off">All (no dimming)</option><option value="del">Deleted-file remnants</option><option value="oth">Unmapped (not deleted)</option><option value="both">Deleted + unmapped, colored separately</option><option value="err">All errors</option><option value="unr">Unreadable only</option><option value="erroth">Errors + unmapped</option><option value="soft">Soft-bad, FAT-marked, reads OK</option></select></label><label class="unm-toggle hidden" id="recAlignWrap" title="Off: sectors at their real positions, with interleave and skew. On: sectors in logical order in equal slots, like a plain sector image; every track is stretched to a full circle (gap sizes are not to scale)"><input type="checkbox" id="recAlign" aria-label="Aligned layout"><span>Aligned layout</span></label><label class="unm-toggle hidden" id="badPulseWrap" title="How bad sectors are highlighted: a slow pulse, a small iPad-style jiggle, or nothing. Unreadable sectors stay crossed (hatched red) in every mode. Both effects run on separate overlay layers, so they cost very little CPU."><span>Bad sectors</span><select id="badMode" aria-label="Bad sector animation"><option value="pulse">Pulse</option><option value="shake">Shake</option><option value="off">Static</option></select></label><span class="zoomctl" id="zoomCtl" role="group" aria-label="Disk layout zoom and sides"><select id="sideView" aria-label="Sides shown" title="Show both sides or a single, larger side"><option value="both">Both sides</option><option value="0">Side 0 only</option><option value="1">Side 1 only</option></select><button type="button" class="btn zbtn" id="zoomOut" title="Zoom out (-)" aria-label="Zoom out">−</button><input type="range" id="zoomRange" min="0" max="100" value="0" aria-label="Zoom level" title="Zoom (Ctrl or ⌘ + mouse wheel over a disk, or trackpad pinch; drag a box to zoom in (Shift+drag when zoomed); drag to pan; double-click to zoom in/out)"><button type="button" class="btn zbtn" id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button><span id="zoomPct" class="zpct">100%</span><button type="button" class="btn zbtn" id="zoomFit" title="Fit whole disk (0)">Fit</button><button type="button" class="btn zbtn" id="zoomBox" aria-pressed="false" title="Box zoom: drag a rectangle on the disk to zoom into it. Always available with Shift+drag, and with a plain drag when the whole disk is shown. Click to keep it on while zoomed in (Esc cancels a box)">&#9634; Box</button><label class="zlink" title="Zoom and pan both sides together"><input type="checkbox" id="zoomLink" checked> Link</label></span><span id="maptype" class="badge">RAW IMAGE</span></div></div>
 		 <div class="diskmap">
             <div class="maplegend">
               <span class="legend"><i class="swatch" style="background:var(--artifact-empty); border:1px solid var(--artifact-border-dark);"></i>Empty</span>
@@ -10388,7 +10388,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.5'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.6'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -15128,12 +15128,28 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
       });
     }catch(_){}
   }
+  function isSoftEl(el){return (el.getAttribute('aria-label')||'').indexOf('bad cluster in the FAT shown tinted red')>=0}
+  /* soft-bad = FAT marks the cluster bad but the sector reads OK: their LBAs, and cyl-head-id keys so the ID field of the same sector can stay visible */
+  function softSectors(host){const lbas=new Set(),keys=new Set();host.querySelectorAll('.rec-sec[data-lba], .disk-sector[data-lba]').forEach(el=>{if(!isSoftEl(el))return;lbas.add(el.getAttribute('data-lba'));const g=el.getAttribute('data-glean-id')||'';if(g.indexOf('rec-data-')===0)keys.add(g.slice(9))});return {lbas,keys}}
   function applyUnmappedOverlay(){
     try{
       const host=$('diskSurfaces');if(!host)return;
       host.querySelectorAll('.unm-outline,.unm-veil').forEach(x=>x.remove());
       host.querySelectorAll('[data-title0]').forEach(x=>{x.setAttribute('data-title',x.getAttribute('data-title0'));x.removeAttribute('data-title0')});
       const info=unmappedInfo();if(unmMode==='off')return;
+      if(unmMode==='soft'){
+        const soft=softSectors(host);
+        host.querySelectorAll('.rec-sec, .disk-sector').forEach(el=>{
+          if(el.getAttribute('data-gap')==='1')return;
+          const a=el.getAttribute('data-lba');if(a!==null&&soft.lbas.has(a))return;
+          const g=el.getAttribute('data-glean-id')||'';if(g.indexOf('rec-id-')===0&&soft.keys.has(g.slice(7)))return;
+          const d=el.getAttribute('d');if(!d)return;
+          const svg=el.ownerSVGElement||el.closest('svg');if(!svg)return;
+          const v=document.createElementNS('http://www.w3.org/2000/svg','path');
+          v.setAttribute('d',d);v.setAttribute('class','unm-veil');svg.appendChild(v);
+        });
+        return;
+      }
       const wantErr=unmMode==='err'||unmMode==='unr'||unmMode==='erroth',wantUnm=!!info&&(unmMode==='del'||unmMode==='oth'||unmMode==='both'||unmMode==='erroth');if(!wantErr&&!wantUnm)return;
       const isErr=el=>{if(isUnrEl(el))return true;if(unmMode==='unr')return false;return el.matches(BAD_PULSE_SEL)};
       const seen=new Set(),errTop=[];
@@ -15177,16 +15193,26 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
   function refreshUnmappedUI(){
     try{
       const info=unmappedInfo(),has=!!(info&&info.sectors.size);
-      if(!has&&unmMode!=='err'&&unmMode!=='unr')unmMode='off';
+      const softN=(()=>{const h=$('diskSurfaces');return h?softSectors(h).lbas.size:0})();
+      if(!has&&unmMode!=='err'&&unmMode!=='unr'&&!(unmMode==='soft'&&softN))unmMode='off';
       /* always visible once a disk is loaded; disabled/empty when there is nothing to show */
       $('unmToggleWrap').classList.remove('hidden');
       $('unmPanel').classList.remove('hidden');
       $('unmMode').disabled=false;{const o=$('unmMode').options;for(let k=1;k<=3&&k<o.length;k++)o[k].disabled=!has;if(o[6])o[6].disabled=!has}
+      {const o=$('unmMode').options;if(o[7]){o[7].textContent='Soft-bad, FAT-marked, reads OK ('+fmt(softN)+')';o[7].disabled=!softN}}
       ['unmPrev','unmNext','unmExport'].forEach(id=>{const b=$(id);if(b)b.disabled=!has});
       $('maplegendUnm').classList.toggle('hidden',unmMode==='off'||(!has&&unmMode!=='err'&&unmMode!=='unr'));
       $('unmFadeNote').classList.toggle('hidden',unmMode==='off');
-      $('unmLegOthWrap').classList.toggle('hidden',unmMode==='del'||unmMode==='err'||unmMode==='unr');
-      $('unmLegDelWrap').classList.toggle('hidden',unmMode==='oth'||unmMode==='err'||unmMode==='unr');
+      $('unmLegOthWrap').classList.toggle('hidden',unmMode==='del'||unmMode==='err'||unmMode==='unr'||unmMode==='soft');
+      $('unmLegDelWrap').classList.toggle('hidden',unmMode==='oth'||unmMode==='err'||unmMode==='unr'||unmMode==='soft');
+      if(unmMode==='soft'){
+        $('unmMode').value=unmMode;
+        $('maplegendUnm').classList.add('hidden');
+        $('unmSummary').textContent='Soft-bad sectors \u00b7 '+fmt(softN)+' sector'+(softN===1?'':'s')+' \u00b7 the FAT marks their cluster bad, but the sectors read back cleanly and no file uses them';
+        $('unmRows').innerHTML='';
+        $('unmNote').textContent='Everything else is dimmed. These are not read errors; a formatter or DOS usually writes these marks.';
+        return;
+      }
       if(!has){
         $('unmMode').value=unmMode;
         const why=info?'none found':'not available for this image (needs a FAT sector image)';
@@ -15605,7 +15631,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
   /* Pulse/Shake follow the "Show only" list: a bad sector is animated only if it is not dimmed */
   function badShown(el){
     try{
-      const m=unmMode;if(m==='off'||m==='err'||m==='erroth')return true;
+      const m=unmMode;if(m==='soft')return false;if(m==='off'||m==='err'||m==='erroth')return true;
       if(m==='unr')return isUnrEl(el);
       const info=unmappedInfo(),a=el.getAttribute('data-lba');if(!info||a===null)return false;
       const u=info.sectors.get(Number(a));return !!(u&&unmPick(u));
