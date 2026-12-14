@@ -640,7 +640,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
               <span class="legend fill-kind hidden" data-fill-kind="5AA5" style="display:none"></span>
               <span class="legend fill-kind hidden" data-fill-kind="A55A" style="display:none"></span>
               <span class="legend kind-boot hidden" title="Boot block / boot sector"><i class="swatch boot"></i>Boot</span><span class="legend kind-fat hidden" title="Allocation table / bitmap / FAT"><i class="swatch fat"></i>Bitmap / FAT</span><span class="legend kind-root hidden" title="Root directory / root block / catalog"><i class="swatch root"></i>Root / directory</span><span class="legend kind-header hidden" title="File and directory headers (Amiga OFS/FFS, HFS extents, inode blocks)"><i class="swatch header"></i>File / dir headers</span><span class="legend kind-data hidden" title="File data blocks"><i class="swatch data"></i>File data</span><span class="legend"><i class="swatch file"></i>Selected file</span>
-              <span class="legend" title="The sector was read but its checksum failed (or the FAT marks the cluster bad and a file uses it). Solid red."><i class="swatch bad"></i>Checksum error / bad cluster in use</span><span class="legend" title="No usable data could be read for this sector (in any revolution, or the image holds the -=[BAD SECTOR]=- marker). Drawn crossed with red diagonal lines, so it stays distinguishable from a checksum error even with the Bad sectors animation set to Off."><i class="swatch" style="background:repeating-linear-gradient(135deg,#dc4c4c 0 2px,#4a0d14 2px 5px);border:1px solid var(--artifact-negative)"></i>Unreadable / missing (hatched red)</span><span class="legend" title="Marked bad in the FAT, but the sectors read back fine and no file uses them"><i class="swatch bad-soft"></i>FAT bad cluster (reads OK)</span>
+              <span class="legend" title="The sector was read but its checksum failed (or the FAT marks the cluster bad and a file uses it). Solid red."><i class="swatch bad"></i>Checksum error / sector in a bad cluster in use</span><span class="legend" title="No usable data could be read for this sector (in any revolution, or the image holds the -=[BAD SECTOR]=- marker). Drawn crossed with red diagonal lines, so it stays distinguishable from a checksum error even with the Bad sectors animation set to Off."><i class="swatch" style="background:repeating-linear-gradient(135deg,#dc4c4c 0 2px,#4a0d14 2px 5px);border:1px solid var(--artifact-negative)"></i>Unreadable / missing (hatched red)</span><span class="legend" title="Marked bad in the FAT, but the sectors read back fine and no file uses them"><i class="swatch bad-soft"></i>FAT bad cluster (reads OK)</span>
             </div>
             <div class="maplegend hidden" id="maplegendUnm">
               <span class="legend" id="unmLegOthWrap" title="Non-blank sectors in free space or elsewhere that are not owned by any live file and are not leftovers of a deleted file"><i class="swatch unm-sw"></i>Unmapped (not deleted) <b id="unmLegOth"></b></span>
@@ -3950,6 +3950,10 @@ function decodeVzDos(bytes,hint){
 }
 
 /* ---------- FAT platform hint (Atari ST / MSX-DOS) ---------- */
+/* Central Point PC Backup (PC Tools 5-6, PCBACKUP): its disks are FAT12 with its own boot block. The boot block prints
+   "This disk can't boot: it was formatted by PCBACKUP" and carries OEM name "PCBackup" but no 0x55AA signature. */
+function pcBackupMessage(bytes){if(!bytes||bytes.length<512)return '';const t=Array.from(bytes.subarray(0,512),c=>c>=32&&c<127?String.fromCharCode(c):' ').join('');const m=/formatted by PCBACKUP[^.]*\./i.exec(t);return m?m[0]:''}
+function pcBackupBoot(bytes,info){if(!bytes||bytes.length<512)return false;if(pcBackupMessage(bytes))return true;const oem=Array.from(bytes.subarray(3,11),c=>c>=32&&c<127?String.fromCharCode(c):'').join('');return oem==='PCBackup'&&!info.sigOk}
 function fatPlatform(bytes,name,info){
   const ext=extOf(name);
   let sum=0;for(let i=0;i<512&&i+1<bytes.length;i+=2)sum=(sum+((bytes[i]<<8)|bytes[i+1]))&0xffff;
@@ -3958,6 +3962,7 @@ function fatPlatform(bytes,name,info){
   if(info.container==='MSA')return {platform:'Atari ST',basis:'Image was an MSA (Magic Shadow Archiver) file'};
   if(bytes[0]===0x60&&!info.sigOk)return {platform:'Atari ST',basis:'68000 BRA.S opcode (0x60) at offset 0 and no 0x55AA signature'};
   if(ext==='st')return {platform:'Atari ST (by .st extension)',basis:'.st images are Atari ST sector dumps'};
+  if(pcBackupBoot(bytes,info))return {platform:'Central Point PC Backup (PCBACKUP) volume',basis:(pcBackupMessage(bytes)?'Boot-block message "'+pcBackupMessage(bytes)+'"':'OEM name "PCBackup" with no 0x55AA boot signature')};
   if(/MSX|NEXTOR/i.test(oem))return {platform:'MSX-DOS',basis:'OEM name "'+oem.trim()+'"'};
   if(info.bpbLess&&(info.media===0xf8||info.media===0xf9)&&(info.total===720||info.total===1440))return {platform:'MSX-DOS (probable)',basis:'Boot sector has no BIOS parameter block; geometry derived from media byte 0x'+H2(info.media)+' (typical of MSX-DOS 1 disks)'};
   if(!info.sigOk&&(ext==='dsk'||ext==='msx'||ext==='mdi')&&(bytes[0]===0xeb||bytes[0]===0xe9)&&(bytes.length===368640||bytes.length===737280)&&!/IBM|MSDOS|MSWIN|PC.?DOS|MSDOS/i.test(oem))return {platform:'MSX-DOS (probable)',basis:'720K/360K .dsk image without a 0x55AA boot signature'};
@@ -5139,59 +5144,71 @@ function lxDevName(w){
   if(M===1)return '/dev/ram'+m+' ('+hex+')';
   return 'major '+M+', minor '+m+' ('+hex+')';
 }
+function lxCrc32(b){let crc=0xffffffff;for(let n=0;n<b.length;n++){let c=(crc^b[n])&0xff;for(let k=0;k<8;k++)c=c&1?(c>>>1)^0xedb88320:c>>>1;crc=(crc>>>8)^c}return (crc^0xffffffff)>>>0}
 function decodeLinuxBoot(bytes){
-  if(bytes.length<8192||bytes[510]!==0x55||bytes[511]!==0xaa)return null;
-  const sig=[0xb8,0xc0,0x07,0x8e,0xd8,0xb8,0x00,0x90,0x8e,0xc0];
-  for(let i=0;i<sig.length;i++)if(bytes[i]!==sig[i])return null;
   const SEC=512,total=Math.floor(bytes.length/SEC);
+  if(bytes.length<8192)return null;
   const text=a=>{let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return s};
+  const SIG=[0xb8,0xc0,0x07,0x8e,0xd8,0xb8,0x00,0x90,0x8e,0xc0];
+  const isBootsect=k=>{const o=k*SEC;if(o+SEC>bytes.length||bytes[o+510]!==0x55||bytes[o+511]!==0xaa)return false;for(let i=0;i<SIG.length;i++)if(bytes[o+i]!==SIG[i])return false;return true};
+  /* The Linux bootsect is normally sector 0. On LILO-booted floppies the LILO boot sector takes sector 0 and the bootsect follows it, so search the first sectors; a later bootsect must carry the "HdrS" setup header at byte 514. */
+  let K=-1;
+  for(let k=0;k<Math.min(total,256)&&K<0;k++){if(!isBootsect(k))continue;if(k===0||text(bytes.subarray(k*SEC+514,k*SEC+518))==='HdrS')K=k}
+  if(K<0)return null;
+  const B=K*SEC;
   const head=text(bytes.subarray(0,Math.min(bytes.length,65536)));
   const ui=head.indexOf('Uncompressing Linux');
   if(ui<0&&head.indexOf('Loading')<0)return null;
-  const setupSects=bytes[497]||4,sysSize=le16(bytes,500)*16,vid=le16(bytes,506),root=le16(bytes,508),swap=le16(bytes,502),ram=le16(bytes,504);
-  const sysStart=(1+setupSects)*SEC;
+  const setupSects=bytes[B+497]||4,sysSize=le16(bytes,B+500)*16,vid=le16(bytes,B+506),root=le16(bytes,B+508),swap=le16(bytes,B+502),ram=le16(bytes,B+504);
+  const sysStart=B+(1+setupSects)*SEC;
   const sysEnd=Math.min(bytes.length,sysStart+(sysSize||bytes.length));
   let gz=-1;
   for(let i=Math.max(sysStart,ui>0?ui:sysStart);i<Math.min(sysEnd,sysStart+131072);i++)if(bytes[i]===0x1f&&bytes[i+1]===0x8b&&bytes[i+2]===8&&bytes[i+3]<0x20){gz=i;break}
   if(gz<0&&ui<0)return null;
-  let kernel=null,kerr='',gzEnd=sysEnd;
-  if(gz>=0){try{kernel=lxGunzip(bytes,gz,sysEnd);if(lxGunzip.end>gz&&lxGunzip.end<=sysEnd){const q=lxGunzip.end-4,isz=(bytes[q]|(bytes[q+1]<<8)|(bytes[q+2]<<16)|(bytes[q+3]<<24))>>>0;if(isz===kernel.length)gzEnd=lxGunzip.end}}catch(e){kerr=e.message}}
+  /* The gzip stream can run past the system-size field, so inflate to its own end and check the gzip trailer (CRC-32 and size). */
+  let kernel=null,kerr='',gzEnd=sysEnd,kcheck='';
+  if(gz>=0){try{kernel=lxGunzip(bytes,gz);if(lxGunzip.end>gz){gzEnd=Math.min(lxGunzip.end,bytes.length);const q=gzEnd-8,crc=((bytes[q]|(bytes[q+1]<<8)|(bytes[q+2]<<16)|(bytes[q+3]<<24))>>>0),isz=((bytes[q+4]|(bytes[q+5]<<8)|(bytes[q+6]<<16)|(bytes[q+7]<<24))>>>0);kcheck=(crc===lxCrc32(kernel)&&isz===(kernel.length>>>0))?'ok':'MISMATCH'}}catch(e){kerr=e.message}}
   let ver='',banner='';
   if(kernel){const kt=text(kernel),m=/Linux version [ -~]{0,200}/.exec(kt);if(m){banner=m[0].replace(/\s+$/,'');ver=(/Linux version (\S+)/.exec(banner)||[])[1]||''}}
   let gzTime='';if(gz>=0){const t=(bytes[gz+4]|(bytes[gz+5]<<8)|(bytes[gz+6]<<16)|(bytes[gz+7]<<24))>>>0;if(t>0)gzTime=new Date(t*1000).toISOString().replace('T',' ').slice(0,19)+' UTC'}
-  const hdrS=text(bytes.subarray(514,518))==='HdrS';
-  let sysUsed=sysEnd;let lastNZ=0;
+  const hdrS=text(bytes.subarray(B+514,B+518))==='HdrS';
+  const lilo=K>0&&text(bytes.subarray(2,6))==='LILO';
   const filler=bytes[bytes.length-1];
-  for(let i=total-1;i>=0;i--){let all=true;for(let j=i*SEC;j<i*SEC+SEC;j++)if(bytes[j]!==filler){all=false;break}if(!all){lastNZ=i;break}}
-  const kLast=Math.min(total-1,Math.max(Math.ceil(sysEnd/SEC)-1,0));
+  const kLast=Math.min(total-1,Math.max(Math.ceil(Math.max(sysEnd,gzEnd)/SEC)-1,0));
   const enc=s=>new TextEncoder().encode(s);
   const info=['Linux boot floppy (raw zImage, no filesystem)','',
     'Kernel: '+(banner||'(could not read the version string'+(kerr?': '+kerr:'')+')'),
     'Compressed with gzip, stamped '+(gzTime||'—'),
+    (lilo?'Boot layout: LILO boot sector at sector 0; Linux bootsect at sector '+K+' (byte '+B.toLocaleString('en-US')+')':'Boot layout: Linux bootsect at sector 0'),
     'Boot sector: Linux bootsect (55 AA), '+setupSects+' setup sector(s), system image '+sysSize.toLocaleString('en-US')+' bytes',
     'Root device: '+lxDevName(root)+(swap?' · swap device '+lxDevName(swap):'')+(ram?' · ramdisk size '+ram+' KiB':''),
     'Video mode: '+(vid===0xffff?'ask at boot (0xFFFF)':vid===0xfffe?'extended (0xFFFE)':vid===0xfffd?'normal (0xFFFD)':'0x'+vid.toString(16)),
     'Setup header "HdrS": '+(hdrS?'present':'absent (pre-1.3.73 style boot sector)'),
-    'Decompressed kernel: '+(kernel?kernel.length.toLocaleString('en-US')+' bytes':'—'),
+    'Decompressed kernel: '+(kernel?kernel.length.toLocaleString('en-US')+' bytes · gzip CRC/size check: '+kcheck+(kcheck==='MISMATCH'?' (the decompressed data does not match the gzip trailer, so the image may be damaged)':''):'—'),
     'Kernel ends in sector '+kLast+' of '+total+(filler?' (the rest is 0x'+filler.toString(16).toUpperCase().padStart(2,'0')+' format filler)':'')].join('\r\n')+'\r\n';
   const mkEntry=(name,size,reader,kind,note)=>({name,path:name,size,directory:false,deleted:false,cluster:0,chain:[],kind,reader,textEnc:'',exportName:name,note:note||''});
   const entries=[
-    mkEntry('kernel-info.txt',enc(info).length,lim=>enc(info).subarray(0,lim===undefined?undefined:lim),'INFO','Summary generated from the boot sector and kernel banner'),
-    mkEntry('bootsect.bin',SEC,segReader(bytes,[{off:0,len:SEC}],SEC),'BOOT','Sector 0: the Linux boot sector'),
-    mkEntry('setup.bin',setupSects*SEC,segReader(bytes,[{off:SEC,len:setupSects*SEC}],setupSects*SEC),'SETUP','Real-mode setup code (sectors 1–'+setupSects+')'),
-    mkEntry('zImage-system.bin',sysEnd-sysStart,segReader(bytes,[{off:sysStart,len:sysEnd-sysStart}],sysEnd-sysStart),'KERNEL','Decompressor stub + gzip-compressed kernel')
+    mkEntry('kernel-info.txt',enc(info).length,lim=>enc(info).subarray(0,lim===undefined?undefined:lim),'INFO','Summary generated from the boot sector and kernel banner')
   ];
+  if(lilo)entries.push(mkEntry('lilo-boot.bin',SEC,segReader(bytes,[{off:0,len:SEC}],SEC),'BOOT','Sector 0: LILO boot sector (loads the kernel from sector '+K+')'));
+  entries.push(
+    mkEntry('bootsect.bin',SEC,segReader(bytes,[{off:B,len:SEC}],SEC),'BOOT','Sector '+K+': the Linux boot sector'),
+    mkEntry('setup.bin',setupSects*SEC,segReader(bytes,[{off:B+SEC,len:setupSects*SEC}],setupSects*SEC),'SETUP','Real-mode setup code (sectors '+(K+1)+'–'+(K+setupSects)+')'),
+    mkEntry('zImage-system.bin',sysEnd-sysStart,segReader(bytes,[{off:sysStart,len:sysEnd-sysStart}],sysEnd-sysStart),'KERNEL','Decompressor stub + gzip-compressed kernel')
+  );
   if(gz>=0)entries.push(mkEntry('vmlinux.gz',gzEnd-gz,segReader(bytes,[{off:gz,len:gzEnd-gz}],gzEnd-gz),'KERNEL','gzip-compressed kernel (gunzip it to get vmlinux)'));
-  if(kernel)entries.push(mkEntry('vmlinux',kernel.length,lim=>kernel.subarray(0,lim===undefined?kernel.length:lim),'KERNEL','Decompressed kernel image'+(ver?' — Linux '+ver:'')));
+  if(kernel)entries.push(mkEntry('vmlinux',kernel.length,lim=>kernel.subarray(0,lim===undefined?kernel.length:lim),'KERNEL','Decompressed kernel image'+(ver?' — Linux '+ver:'')+(kcheck==='MISMATCH'?'. gzip CRC/size does not match the trailer; the data may be damaged':'')));
   const bootL=new Set(),kerL=new Set();
-  for(let l=0;l<=Math.min(setupSects,total-1);l++)bootL.add(l);
-  for(let l=setupSects+1;l<=kLast;l++)kerL.add(l);
-  const regions=regionsFrom(total,[{name:'Boot sector + setup',kind:'boot',lbas:bootL},{name:'Kernel (zImage system)',kind:'root',lbas:kerL}],'Unused (format filler)');
+  for(let l=K;l<=Math.min(K+setupSects,total-1);l++)bootL.add(l);
+  for(let l=K+setupSects+1;l<=kLast;l++)kerL.add(l);
+  const defs=[{name:'Boot sector + setup',kind:'boot',lbas:bootL},{name:'Kernel (zImage system)',kind:'root',lbas:kerL}];
+  if(lilo)defs.unshift({name:'LILO boot sector',kind:'boot',lbas:new Set([0])});
+  const regions=regionsFrom(total,defs,lilo?'Outside the kernel (earlier data, not decoded)':'Unused (format filler)');
   const label='Linux boot floppy'+(ver?' (kernel '+ver+')':'');
   return baseDisk({fsType:'LINUX_BOOT',formatLabel:label+' · raw zImage, no filesystem',name:label,volLabel:'',bps:SEC,total,actualSectors:total,usable:total,regions,
-    boot:[['—','Kernel',banner||'—'],['—','Root device',lxDevName(root)],['—','Video mode',vid===0xffff?'ask at boot':'0x'+vid.toString(16)],['—','Setup sectors',String(setupSects)],['—','System size',sysSize.toLocaleString('en-US')+' bytes'],['—','Compressed kernel at',gz>=0?'byte '+gz.toLocaleString('en-US'):'—'],['—','gzip timestamp',gzTime||'—'],['—','Setup header (HdrS)',hdrS?'present':'absent']],
+    boot:[['—','Kernel',banner||'—'],['—','Linux bootsect sector',String(K)],['—','Root device',lxDevName(root)],['—','Video mode',vid===0xffff?'ask at boot':'0x'+vid.toString(16)],['—','Setup sectors',String(setupSects)],['—','System size',sysSize.toLocaleString('en-US')+' bytes'],['—','Compressed kernel at',gz>=0?'byte '+gz.toLocaleString('en-US'):'—'],['—','gzip timestamp',gzTime||'—'],['—','Setup header (HdrS)',hdrS?'present':'absent']],
     bootFacts:[['Type','Linux boot floppy (raw zImage)'],['Kernel',ver||'—'],['Root device',lxDevName(root)],['Filesystem','none']],
-    bootLabel:'Boot sector',bootNote:'This floppy holds a raw Linux kernel (boot sector, setup code and a gzip-compressed zImage) and no filesystem. The "files" listed are the parts of the kernel image, plus the decompressed kernel.',
+    bootLabel:'Boot sector',bootNote:'This floppy holds a raw Linux kernel (boot sector, setup code and a gzip-compressed zImage) and no filesystem. The "files" listed are the parts of the kernel image, plus the decompressed kernel.'+(lilo?' A LILO boot sector occupies sector 0.':''),
     alloc:{free:Math.max(0,total-kLast-1),used:kLast+1,reserved:0,bad:0},allocNote:'No filesystem: sectors after the kernel are unused format filler.',
     fileEntries:entries,idLabel:'Part',kindLabel:'Kind'});
 }
@@ -5468,7 +5485,7 @@ function decodeIso9660(bytes){
     bootNote:'ISO 9660 CD-ROM filesystem. '+(joliet?'Long filenames read from the Joliet Supplementary Volume Descriptor (UCS-2).':'Filenames use the ISO 9660 d-char set (uppercase letters, digits and underscore); the ";1" version tail is stripped.')+' Rock Ridge extensions are not parsed in this build, so POSIX-style names and symlinks are not shown.'});
 }
 
-return {unwrap,detect,irmxProbe:irmxVolInfo,fatPlatform,previewText,makeGeo,vzStdDskFor,version:'1.0'};
+return {unwrap,detect,irmxProbe:irmxVolInfo,fatPlatform,pcBackupBoot,pcBackupMessage,decodeLinuxBoot,previewText,makeGeo,vzStdDskFor,version:'1.0'};
 })();
 
 </script>
@@ -6403,7 +6420,7 @@ function altOpts(kind,best){
    Protected: every failed sector was read on every pass and failed identically on each (needs at least two passes).
    A failure seen on one pass only, or not on every pass, is Red: it cannot be confirmed as protection.
    Orange: some sector recovered only by an alternate read.
-   Yellow: every sector recovered, but some only on some passes.
+   Yellow: every sector recovered, but some only on some passes (needs more than one revolution; a single revolution read again with another clock-recovery setting is an alternate read, so it is Orange).
    Green: every sector read cleanly on every pass. */
 function readBadgeOf(layout){
   let red=0,blue=0,orange=0,yellow=0,n=0;
@@ -6413,7 +6430,7 @@ function readBadgeOf(layout){
       n++;
       if(q.lost||!q.hasData||q.short||(!q.dOk&&(q.weak||!q.idOk))){red++;continue}
       if(!q.dOk){if(q.sameBad)blue++;else red++;continue}
-      if(q.viaAlt)orange++;
+      if(q.viaAlt||q.altOnly)orange++;
       else if(q.borrowed||!q.idOk)yellow++;
     }
   }
@@ -6593,7 +6610,7 @@ function trackLayout(t,all){
       }
       const mv=v=>off!==null?v-w+off:(v-w)*sc;
       have.add(k);
-      wrapped.push(Object.assign({},e,{_borrowed:true,at:mv(e.at),idEnd:mv(e.idEnd),dAt:mv(e.dAt),dEnd:mv(e.dEnd)}));
+      wrapped.push(Object.assign({},e,{_borrowed:true,_same:arr===a0,at:mv(e.at),idEnd:mv(e.idEnd),dAt:mv(e.dAt),dEnd:mv(e.dEnd)}));
     }
   };
   pull(a0,cells);
@@ -6620,7 +6637,7 @@ function trackLayout(t,all){
       if(k>=2){kept=k-2;real=Math.min(real,e.dAt+16*(4+kept+2))}
       else kept=Math.max(0,Math.floor((nx-e.dAt)/16)-6);
     }
-    out.push({c:e.c,h:e.h,r:e.r,n:e.n,size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed,sameBad,deleted:!!e.deleted,weak,short:isShort,
+    out.push({c:e.c,h:e.h,r:e.r,n:e.n,size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed&&(t.revCount||1)>1,altOnly:(t.revCount||1)<=1&&!!e._borrowed&&!e._same,sameBad,deleted:!!e.deleted,weak,short:isShort,
       keptBytes:kept,
       a:f(e.at),b:f(e.idEnd),c0:e.hasData?f(e.dAt):null,d:f(real),lba:-1});
   });
@@ -6687,7 +6704,7 @@ function trackLayoutGen(kind,t,all){
     if(kind==='amiga'&&e.sec&&!e.dOk&&e.idOk){for(const q of others){if(q!==e.sec&&q.ok&&keyOf(kind,t,q)===e.k){viaAlt=true;break}}}
     if(e.sec&&!e.dOk&&!viaAlt){for(const q of others){if(q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k&&!dataEq(payload(q),payload(e.sec))){weak=true;break}}}
     let sameBad=false;if(e.sec&&!e.dOk&&!weak&&!viaAlt){const same=others.filter(q=>q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k);sameBad=same.length>=1&&same.length+1===all.length&&same.every(q=>dataEq(payload(q),payload(e.sec)))}
-    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed,sameBad,deleted:false,weak,short:false,keptBytes:e.size,
+    out.push({name:e.name,tn:e.tn,sn:e.sn,size:e.size,idOk:e.idOk,hasData:e.hasData,dOk:!!e.dOk||viaAlt,viaAlt,borrowed:!!e._borrowed&&(t.revCount||1)>1,altOnly:(t.revCount||1)<=1&&!!e._borrowed&&!e._same,sameBad,deleted:false,weak,short:false,keptBytes:e.size,
       a:f(e.at),b:f(e.idEnd),c0:e.hasData?f(e.dAt):null,d:f(e.hasData?e.dEnd:e.idEnd),lba:-1,
       gs:e.gs!==undefined?f(Math.min(e.gs,e.at)):undefined,gn:e.gn,hs:!!e.hs,hn:e.hn});
   }
@@ -10388,7 +10405,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.6'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.7'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10800,7 +10817,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   /* ===================== Analysis: findings, Analyze all, report ===================== */
   const ISSUE_LABELS={decode:'Could not decode',
     'sec-missing':'Unreadable / missing sectors','sec-marker':'Bad-sector markers in the dump','sec-crc':'Sectors with checksum errors','protection':'Anomalies / possible copy protection','flux-note':'Flux decoding notes',
-    container:'Container problem','nofs':'No recognised filesystem','fs-note':'Filesystem warnings','fat-bad':'Bad clusters marked in FAT','bad-unused':'Bad sectors outside live file data','truncated':'Truncated image',
+    container:'Container problem','nofs':'No recognised filesystem','fs-note':'Filesystem warnings','fat-bad':'Sectors marked bad in FAT','bad-unused':'Bad sectors outside live file data','truncated':'Truncated image',
     bootsig:'Boot signature missing','files-unreadable':'Files that cannot be fully read','crosslink':'Cross-linked clusters','check':'Checks that could not run','filler':'Files holding only format filler'};
   const isSectorImage=b=>b&&b.length<=32*1024*1024;
 
@@ -11173,10 +11190,12 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
           let inFile=false;
           try{for(const f of entries){if(f.deleted||!f.chain)continue;for(const c of f.chain)if(c>=2&&fatValue(c)===(d.fatType==='FAT12'?0xff7:d.fatType==='FAT16'?0xfff7:0x0ffffff7)){inFile=true;break}if(inFile)break}}catch(_){inFile=true}
           const flux=!!r.flux,clean=!inFile&&(!flux||(r.flux.bad===0&&r.flux.missing===0));
-          let varied=0;
-          try{const mk=d.fatType==='FAT12'?0xff7:d.fatType==='FAT16'?0xfff7:0x0ffffff7,cb=d.spc*d.bps;for(let c=2;c<(d.clusters||0)+2;c++){if(fatValue(c)!==mk)continue;const s0=(d.dataStart+(c-2)*d.spc)*d.bps,e0=Math.min(s0+cb,bytes.length);if(e0<=s0)continue;const f0=bytes[s0];let u=true;for(let i=s0;i<e0;i++)if(bytes[i]!==f0){u=false;break}if(!u||(f0!==0xF6&&f0!==0&&f0!==0xE5))varied++}}catch(_){}
-          const note=varied?' '+fmt(varied)+' of them hold data rather than plain format filler (possible hidden data or copy protection).':' All of them hold only format filler.';
-          add(clean?'warn':'error','fat-bad',fmt(d.fatstats.bad)+' cluster(s) marked bad in the FAT'+(clean?(flux?' (the sectors behind them read back cleanly and no file uses them, so these marks were most likely written by the formatter / DOS; shown tinted red in the map).':' (no file uses them; the image has no read-quality information, so these may be genuine media defects or formatter marks; shown tinted red in the map).')+note:inFile?' and at least one live file uses a bad cluster.':'.'));
+          const spc=d.spc||1,badSec=d.fatstats.bad*spc;
+          /* count the sectors of each FAT-bad cluster that hold data rather than format filler (a sector is filler when every byte is the same filler byte) */
+          let varC=0,varS=0;
+          try{const mk=d.fatType==='FAT12'?0xff7:d.fatType==='FAT16'?0xfff7:0x0ffffff7;for(let c=2;c<(d.clusters||0)+2;c++){if(fatValue(c)!==mk)continue;let any=false;for(let k=0;k<spc;k++){const s0=(d.dataStart+(c-2)*spc+k)*d.bps,e0=Math.min(s0+d.bps,bytes.length);if(e0<=s0)continue;const f0=bytes[s0];let u=true;for(let i=s0;i<e0;i++)if(bytes[i]!==f0){u=false;break}if(!u||(f0!==0xF6&&f0!==0&&f0!==0xE5)){varS++;any=true}}if(any)varC++}}catch(_){}
+          const note=varS?' '+fmt(varS)+' of those sector'+(varS===1?'':'s')+' (in '+fmt(varC)+' cluster'+(varC===1?'':'s')+') hold data rather than plain format filler (possible hidden data or copy protection).':' All of those sectors hold only format filler.';
+          add(clean?'warn':'error','fat-bad',fmt(badSec)+' sector'+(badSec===1?'':'s')+' in '+fmt(d.fatstats.bad)+' cluster'+(d.fatstats.bad===1?'':'s')+' marked bad in the FAT'+(clean?(flux?' (the sectors behind them read back cleanly and no file uses them, so these marks were most likely written by the formatter / DOS; shown tinted red in the map).':' (no file uses them; the image has no read-quality information, so these may be genuine media defects or formatter marks; shown tinted red in the map).')+note:inFile?' and at least one live file uses a bad cluster.':'.'));
         }
         if(d.actualSectors!==undefined&&d.total>d.actualSectors)add('error','truncated','Image is truncated: the boot sector declares '+fmt(d.total)+' sectors but the file holds '+fmt(d.actualSectors));
         const owner=new Map();let shared=0;
@@ -14343,6 +14362,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 
   function decode(){
     if(retroInfo&&retroInfo.hint&&retroInfo.hint.vzDisk){const vz=decodeRetro();if(vz)return vz}
+    /* Linux boot floppies carry a FAT-like sector 1 on LILO disks, so the Linux bootsect is checked before the FAT parser claims the image */
+    {const lx=RetroDisk.decodeLinuxBoot(bytes);if(lx)return lx}
     let sig=view.getUint16(510,true)===0xaa55, bps=u16(11), spc=bytes[13], reserved=u16(14), fats=bytes[16], roots=u16(17), total16=u16(19), media=bytes[21], spf16=u16(22), spt=u16(24), heads=u16(26), hidden=u32(28), total32=u32(32);
     
     let actualSectors = Math.floor(bytes.length / 512);
@@ -14398,7 +14419,9 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     // FAT itself corroborates the BPB: first FAT byte == media descriptor, followed by FF FF.
     const fatBase=reserved*bps;
     const fatMarkerOk=media>=0xF0 && fatBase>0 && bytes[fatBase]===media && bytes[fatBase+1]===0xFF && bytes[fatBase+2]===0xFF;
-    let plausible=(sig||fatMarkerOk) && (synthBpb&&bps===128 || [512,1024,2048,4096].includes(bps)) && spc>0 && (spc&(spc-1))===0 && reserved>0 && fats>0 && total>0 && sectorsPerFat>0;
+    /* PC Backup volumes have no 0x55AA signature, and their FAT starts with the media byte followed by a 0x0F nibble (entry 0 = 0xFF0) with entry 1 left free, so the FF FF test above fails. Accept them only with the PC Backup boot-block evidence. */
+    const pcbFat=RetroDisk.pcBackupBoot(bytes,{sigOk:sig})&&media>=0xF0&&fatBase>0&&bytes[fatBase]===media&&(bytes[fatBase+1]&0x0F)===0x0F;
+    let plausible=(sig||fatMarkerOk||pcbFat) && (synthBpb&&bps===128 || [512,1024,2048,4096].includes(bps)) && spc>0 && (spc&(spc-1))===0 && reserved>0 && fats>0 && total>0 && sectorsPerFat>0;
     
     if(!plausible){
       const retro=decodeRetro();
@@ -14410,6 +14433,17 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       if(sunTar) return sunTar;
       const cpioArc = decodeCpioArchive();
       if(cpioArc) return cpioArc;
+      /* PC Backup volume without a usable FAT (later disks of a set keep a file catalogue in sector 1 instead, and partial images may hold only some cylinders). The boot block identifies it; its catalogue and data are not decoded. */
+      if(RetroDisk.pcBackupBoot(bytes,{sigOk:sig})){
+        const nSec=Math.floor(bytes.length/512), bpbTotal=u16(19), msg=RetroDisk.pcBackupMessage(bytes);
+        const bootRows=[['0x000','Jump instruction',bootJumpBytesText()],...bootOemRows(false),['0x00B','Bytes / sector',fmt(u16(11))],['0x00D','Sectors / cluster',fmt(bytes[13])],['0x013','Total sectors (boot sector)',fmt(bpbTotal)],['0x015','Media descriptor','0x'+hex(bytes[21])],['0x018','Sectors / track',fmt(u16(24))],['0x01A','Heads / sides',fmt(u16(26))],bootSigRow(sig,'Missing')];
+        if(msg)bootRows.push(['—','Boot-block message',msg]);
+        bootRows.push(['—','Image length',fmt(bytes.length)+' bytes = '+fmt(nSec)+' sectors'+(bpbTotal>nSec?' (boot sector describes '+fmt(bpbTotal)+'; the file holds only '+(nSec/36).toFixed(nSec%36?1:0)+' cylinder(s), so the rest is missing)':'')]);
+        return Object.assign({signature:false,fileEntries:[],hasDates:false,kindLabel:'Type',idLabel:'Sector',regions:[],boot:[],bootFacts:[]},{valid:false,foreign:true,fsType:'PCBACKUP',formatLabel:'Central Point PC Backup volume (catalogue not parsed)',name:'PC Backup',
+          bps:512,total:nSec,actualSectors:nSec,usable:nSec,volLabel:'',fileEntries:[],hasDates:false,kindLabel:'Type',idLabel:'Sector',
+          regions:[{name:'Boot sector',start:0,sectors:Math.min(1,nSec),kind:'boot'},{name:'Backup catalogue and data (not decoded)',start:1,sectors:Math.max(0,nSec-1),kind:'data'}],
+          bootLabel:'Boot sector',boot:bootRows,bootFacts:[['Filesystem','Central Point PC Backup (no FAT decoded)'],['Boot-block message',msg||'not found'],['Image',fmt(nSec)+' sectors present']]});
+      }
 
       {const fsz=(typeof fluxInfo!=='undefined'&&fluxInfo&&fluxInfo.size)||0,rb=[128,256,512,1024,2048,4096].includes(fsz)?fsz:([128,256,512,1024,2048,4096].includes(bps)?bps:512);bps=rb}   /* a decoded container knows its real sector size; garbage at the BPB offsets must not override it */
       return {valid:false,signature:sig,bps:bps||512,total:Math.floor(bytes.length/(bps||512)),name:'RAW / UNKNOWN',fileEntries:[],regions:[{name:'Image',start:0,sectors:Math.floor(bytes.length/(bps||512)),kind:'data'}],boot:[['0x000','Jump instruction',bootJumpBytesText()],...bootOemRows(true),bootSigRow(sig,'Not present'),['—','Image length',fmt(bytes.length)+' bytes']]};
@@ -14430,6 +14464,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     disk={reserved,bps,fatType,clusters,dataStart,spc};
     const entries=readDirectory(fatType,bps,spc,dataStart,rootStart,rootSectors,rootCluster,sectorsPerFat,fats,roots,total);
     const fatstats=scanFat(fatType,bps,sectorsPerFat,clusters);
+    /* PC Backup data files (PCBACKUP.nnn) use a proprietary compressed stream that this viewer does not decode, so their contents are reported as not verified */
+    if(platform&&/PC Backup/.test(platform))for(const e of entries)if(!e.directory&&/^PCBACKUP\.\d{3}$/i.test(String(e.name||'')))e.note='PC Backup data stream: the contents use Central Point\'s proprietary format and were not decoded, so they are not verified.';
     return {valid:true,bps,spc,reserved,fats,roots,total,sectorsPerFat,media,spt,heads,hidden,rootSectors,rootStart,dataStart,clusters,fatType,fat32,rootCluster,volLabel,serial,actualSectors,usable,regions,boot:b,fileEntries:entries,fatstats,platform,platformBasis};
   }
   /* Rows describing a CPC DSK container (header, track table, layouts, FDC status) for the DETAILS / boot-inspector table */
@@ -14465,7 +14501,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     function fatDateStr(e){const t=e[22]|e[23]<<8,d=e[24]|e[25]<<8,mo=(d>>5)&15,dy=d&31;if(!d||!mo||!dy)return '';const p=n=>String(n).padStart(2,'0');return (1980+(d>>9))+'-'+p(mo)+'-'+p(dy)+' '+p(t>>11)+':'+p((t>>5)&63)}
     function lfnChars(e){let text='';for(const [a,n] of [[1,10],[14,12],[28,4]])for(let q=a;q<a+n;q+=2){const ch=e[q]|e[q+1]<<8;if(ch===0||ch===0xffff)continue;text+=String.fromCharCode(ch)}return text}
     function lfnSum(b){let sum=0;for(let i=0;i<11;i++)sum=((((sum&1)<<7)|(sum>>1))+b[i])&0xff;return sum}
-    const deletedItems=[];
+    const deletedItems=[],pendingDeletedDirs=[];
     // Deleted files: the first name byte is lost (0xE5) and the FAT chain is freed, so the data is
     // assumed contiguous from the start cluster. Recoverability is judged from the current FAT.
     function addDeleted(e,pieces,path,depth){
@@ -14498,12 +14534,16 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       if(!size&&!isDir)status='empty';else if(cluster<2||cut||(isDir&&!chain.length))status='none';else if(realloc===0)status='full';else if(realloc<need)status='partial';else status='overwritten';
       const item={name,path:path?path+'/'+name:name,size,cluster,directory:isDir,attr:e[11],modified:fatDateStr(e),chain,deleted:true,recover:{status,need,reallocated:realloc,overlap:false}};
       all.push(item);deletedItems.push(item);
-      if(isDir&&dirBytes&&dirBytes.length&&depth<6)parseEntries(dirBytes,item.path,depth+1,true);
+      /* Deleted folders are read after the live tree (see below): a folder that was renamed leaves a deleted entry pointing at the live folder's cluster */
+      if(isDir&&dirBytes&&dirBytes.length&&depth<6)pendingDeletedDirs.push({cluster,path:item.path,bytes:dirBytes,depth:depth+1});
     }
     /* Inside recovered (deleted) folders the freed clusters may run into file data, so each entry must look like a real directory entry */
     function strictEntryOk(e0){const e=e0.slice();if(e[0]===0xe5)e[0]=0x41;if(e[11]&0xc0)return false;if(e[0]===0x20)return false;for(let i=0;i<11;i++){const ch=e[i];if(ch<0x20||ch>0x7e)return false;if(i>0&&'"*+,/:;<=>?[\\]|'.indexOf(String.fromCharCode(ch))>=0)return false}const low=e[26]|e[27]<<8,size=(e[28]|e[29]<<8|e[30]<<16|e[31]<<24)>>>0;if(size>bytes.length)return false;if(low>=disk.clusters+2)return false;return true}
     function parseEntries(buf,path,depth,strict){if(depth>6||dirCount++>200)return;let names=[],delLfn=[];for(let p=0;p+32<=buf.length;p+=32){const e=buf.slice(p,p+32),first=e[0];if(first===0)break;const attr=e[11];if(strict&&attr!==0x0f&&!strictEntryOk(e))break;if(first===0xe5){if(attr===0x0f){delLfn.push(e);continue}const pieces=delLfn;delLfn=[];names=[];addDeleted(e,pieces,path,depth);continue}delLfn=[];if(attr===0x0f){let seq=e[0]&0x1f;names[seq-1]=lfnChars(e);continue}let name=names.length?names.filter(Boolean).join(''):shortName(e);names=[];const low=e[26]|e[27]<<8,high=type==='FAT32'?(e[20]|e[21]<<8):0,cluster=((high<<16)|low)>>>0,size=(e[28]|e[29]<<8|e[30]<<16|e[31]<<24)>>>0;const directory=!!(attr&0x10),volume=!!(attr&0x08);if(name==='.'||name==='..'||volume)continue;const item={name,path:path?path+'/'+name:name,size,cluster,directory,attr,modified:fatDateStr(e),chain:cluster>=2?readChainSafe(cluster,type,bps,spf,dataStart):[]};all.push(item);if(directory&&cluster>=2&&depth<6){const contents=[];for(const cl of item.chain){const a=(dataStart+(cl-2)*spc)*bps, sub=bytes.subarray(a,a+spc*bps);for(let idx=0;idx<sub.length;idx++)contents.push(sub[idx])}parseEntries(contents,item.path,depth+1,strict)}}}
     parseEntries(rootBytes,'',0);
+    /* A deleted folder whose first cluster is still used by a live folder is the same folder under an old name: reading its clusters again would list every child twice (and make them look cross-linked). Only deleted folders with no live twin are read. */
+    const liveDirClusters=new Set(all.filter(x=>x.directory&&!x.deleted&&x.cluster>=2).map(x=>x.cluster));
+    while(pendingDeletedDirs.length){const pd=pendingDeletedDirs.shift();if(liveDirClusters.has(pd.cluster))continue;parseEntries(pd.bytes,pd.path,pd.depth,true)}
     const claims=new Map();for(const it of deletedItems)for(const cl of it.chain)claims.set(cl,(claims.get(cl)||0)+1);
     for(const it of deletedItems){if(it.recover.status==='full'&&it.chain.some(cl=>claims.get(cl)>1)){it.recover.status='partial';it.recover.overlap=true}}
     return all;
@@ -15036,8 +15076,8 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
               const density=lbaI>=0?recSectorStats(q,lbaI,size,densityLevels):null;
               const cluster=lba>=0&&d.valid&&lba>=d.dataStart?2+Math.floor((lba-d.dataStart)/d.spc):-1;
               const isBad=lba>=0&&((badClusters.has(cluster)&&usedBadSet.has(cluster))||density.isBadContent),softBad=lba>=0&&!isBad&&badClusters.has(cluster),fkind=density&&density.fillKind||null,isFiller=!!fkind;
-              const title=loc+(lba>=0?' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:''):' · not part of the decoded image')+(st[2]?'':' · '+st[1])+(lba>=0&&density&&density.isMarker?' · Unreadable (marker, hatched red)':isBad?' · Bad sector (red)':softBad?' · Bad cluster marked in the FAT, reads OK (tinted red)':'')+(fkind?' · '+fillLabel(fkind,density&&density.fillSig):'')+(nom?'':ang(pv.c0,pv.d));
-              g+='<path class="rec-sec'+(lba>=0?' disk-sector '+(ufs?'ufs-map-cell ':'')+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':''):'')+'"'+(lba>=0?' data-lba="'+lba+'"':'')+(lba>=0&&density&&density.isMarker?' data-unr="1"':'')+(lba>=0&&q.off!==undefined&&q.len>0&&q.len!==size?' data-poff="'+q.off+'" data-plen="'+q.len+'"':'')+(ufs&&lba>=0?' data-lba-end="'+lba+'"':'')+' data-glean-id="rec-data-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" aria-label="'+esc(loc+(lba>=0?', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', bad cluster in the FAT shown tinted red':''):''))+'" data-ok="'+(st[2]&&!isBad?1:0)+'" data-title="'+esc(title)+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU)+'"></path>';
+              const title=loc+(lba>=0?' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:''):' · not part of the decoded image')+(st[2]?'':' · '+st[1])+(lba>=0&&density&&density.isMarker?' · Unreadable (marker, hatched red)':isBad?' · Bad sector (red)':softBad?' · Sector in a FAT-bad cluster, reads OK (tinted red)':'')+(fkind?' · '+fillLabel(fkind,density&&density.fillSig):'')+(nom?'':ang(pv.c0,pv.d));
+              g+='<path class="rec-sec'+(lba>=0?' disk-sector '+(ufs?'ufs-map-cell ':'')+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':''):'')+'"'+(lba>=0?' data-lba="'+lba+'"':'')+(lba>=0&&density&&density.isMarker?' data-unr="1"':'')+(lba>=0&&q.off!==undefined&&q.len>0&&q.len!==size?' data-poff="'+q.off+'" data-plen="'+q.len+'"':'')+(ufs&&lba>=0?' data-lba-end="'+lba+'"':'')+' data-glean-id="rec-data-'+t.cyl+'-'+h+'-'+(q.r!==undefined?q.r:q.sn!==undefined?q.sn:q.lba)+'" aria-label="'+esc(loc+(lba>=0?', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', sector in a FAT-bad cluster, shown tinted red':''):''))+'" data-ok="'+(st[2]&&!isBad?1:0)+'" data-title="'+esc(title)+'" style="fill:transparent !important;" d="'+sectorArc(rb,ra,A0+q.c0*TAU,A0+Math.max(q.d,q.c0+0.0005)*TAU)+'"></path>';
             }
           }
         }
@@ -15128,7 +15168,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
       });
     }catch(_){}
   }
-  function isSoftEl(el){return (el.getAttribute('aria-label')||'').indexOf('bad cluster in the FAT shown tinted red')>=0}
+  function isSoftEl(el){return (el.getAttribute('aria-label')||'').indexOf('sector in a FAT-bad cluster, shown tinted red')>=0}
   /* soft-bad = FAT marks the cluster bad but the sector reads OK: their LBAs, and cyl-head-id keys so the ID field of the same sector can stay visible */
   function softSectors(host){const lbas=new Set(),keys=new Set();host.querySelectorAll('.rec-sec[data-lba], .disk-sector[data-lba]').forEach(el=>{if(!isSoftEl(el))return;lbas.add(el.getAttribute('data-lba'));const g=el.getAttribute('data-glean-id')||'';if(g.indexOf('rec-data-')===0)keys.add(g.slice(9))});return {lbas,keys}}
   function applyUnmappedOverlay(){
@@ -15812,7 +15852,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
   }
   function syncKindLegend(d){const kinds=new Set();if(d&&Array.isArray(d.regions))for(const r of d.regions)kinds.add(r.kind);['boot','fat','root','header','data'].forEach(k=>{document.querySelectorAll('.legend.kind-'+k).forEach(el=>el.classList.toggle('hidden',!kinds.has(k)))})}function renderDiskLayoutBase(){const d=disk,host=$('diskSurfaces');host.innerHTML='';syncKindLegend(d);host.classList.remove('ufs-layout');$('fileSelection').textContent='Click a file name to highlight its allocated sectors.';if(syncMapMode()){renderRecordedLayout(host);return}if(d&&(d.fsType==='NEXTSTEP_UFS1'||d.fsType==='SUN_TAR')){const total=Math.max(0,Math.min(d.total,Math.floor(bytes.length/d.bps))),g=imageGeometry(d);if(!g){host.innerHTML='<div class="diskside" data-glean-id="ufs-track-geometry-unavailable"><div class="side-title"><span>UFS1 TRACK LAYOUT</span><span>GEOMETRY UNAVAILABLE</span></div><div class="diskfield"><svg class="disk-svg" viewBox="0 0 240 240" role="img" aria-label="UFS1 track geometry unavailable"><circle class="hub" cx="120" cy="120" r="22"/><text class="side-empty" x="120" y="120">NO UFS GEOMETRY</text></svg></div></div>';$("mapstart").textContent='UFS1 track geometry unavailable';$("mapend").textContent='Image sectors remain available in the raw sector inspector';return}const densityLevels=buildSectorDensity(d);syncFillLegend(densityLevels);const drawCylinders=Math.min(g.cylinders,160),outer=108,inner=24,band=(outer-inner)/drawCylinders;for(let h=0;h<2;h++){let paths='';if(h<g.heads){for(let c=0;c<drawCylinders;c++){const ro=outer-c*band,ri=outer-(c+1)*band;for(let sector=0;sector<g.spt;sector++){const lba=(c*g.heads+h)*g.spt+sector;if(lba>=total)continue;const region=d.regions.find(r=>lba>=r.start&&lba<r.start+r.sectors),kind=region?region.kind:'data',a0=-Math.PI/2+sector*2*Math.PI/g.spt,a1=-Math.PI/2+(sector+1)*2*Math.PI/g.spt;const density=densityLevels.get(lba)||{isF6:false,fillKind:null,isBadContent:false,nonzero:0,byteCount:d.bps,percent:0};const isBad=density.isBadContent;const tooltipBad=density.isMarker?' · Unreadable (marker, hatched red)':isBad?' · Bad sector (red)':'',tooltipF6=density.fillKind?' · '+fillLabel(density.fillKind,density.fillSig):'';paths+='<path class="disk-sector ufs-map-cell '+kind+(selectedSector===lba?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':'')+'" data-lba="'+lba+'" data-lba-end="'+lba+'" data-glean-id="ufs-track-sector-'+lba+'" aria-label="Cylinder '+c+', head '+h+', sector '+(sector+1)+', LBA '+lba+(region?' · '+region.name:'')+'" data-title="Cylinder '+c+' · head '+h+' · sector '+(sector+1)+' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:'')+tooltipBad+tooltipF6+'" style="fill:transparent !important;" d="'+sectorArc(ri,ro,a0,a1)+'"></path>'}}}const empty=h<g.heads?'':'<text class="side-empty" x="120" y="120">NO HEAD</text>';host.insertAdjacentHTML('beforeend','<div class="diskside" data-glean-id="ufs-disk-head-'+h+'"><div class="side-title"><span>DISK SIDE '+h+'</span><span>HEAD '+h+(h<g.heads?' · '+drawCylinders+' TRACKS':' · NOT PRESENT')+'</span></div><div class="diskfield" style="position:relative;">'+(h<g.heads?'<canvas id="diskCanvas-'+h+'" width="480" height="480" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>':'')+'<svg class="disk-svg" style="position:relative;z-index:1" viewBox="0 0 240 240" role="img" aria-label="Disk side '+h+' with '+(h<g.heads?drawCylinders+' tracks and '+g.spt+' sectors per track':'no head')+'">'+paths+empty+'<circle class="hub" cx="120" cy="120" r="22"/><text class="hubtext" x="120" y="119">SIDE '+h+'</text><text class="hubtext" x="120" y="126">CYL / SECTOR</text></svg></div></div>');if(h<g.heads)drawCanvasWedges(h,d,drawCylinders,g.spt,outer,inner,densityLevels,new Set(),g)}$("mapstart").textContent=fmt(total)+' sectors · '+g.cylinders+' cylinders · '+g.heads+' heads · '+g.spt+' sectors/track';$("mapend").textContent='Every wedge is one raw image sector; select a sector to inspect its LBA'+(g.cylinders>drawCylinders?' · first '+drawCylinders+' cylinders shown':'');host.onclick=e=>{const hit=e.target.closest('.ufs-map-cell[data-lba]');if(hit)showSector(Number(hit.dataset.lba))};return}if(trackMapped(d)){const densityLevels=buildSectorDensity(d),g=imageGeometry(d),isForeign=!!d.foreign||!!g.contGeo;syncFillLegend(densityLevels);for(let h=0;h<2;h++){let paths='';if(h<g.heads){for(let c=0;c<g.cylinders;c++){const count=trackSectorsAt(g,c,h),start=trackStartAt(g,c,h),ro=108-c*84/g.cylinders,ri=108-(c+1)*84/g.cylinders;for(let sector=0;sector<count;sector++){const lba=start+sector,region=d.regions.find(r=>lba>=r.start&&lba<r.start+r.sectors),kind=region?region.kind:'data',a0=-Math.PI/2+sector*2*Math.PI/count,a1=-Math.PI/2+(sector+1)*2*Math.PI/count;const density=densityLevels.get(lba)||{isF6:false,fillKind:null,isBadContent:false,percent:0,nonzero:0,byteCount:d.bps};const isBad=density.isBadContent,tooltipBad=isBad?' · Bad sector (red)':'',tooltipF6=density.fillKind?' · '+fillLabel(density.fillKind,density.fillSig):'';paths+='<path class="disk-sector mac-map-cell '+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':'')+'" data-lba="'+lba+'" data-glean-id="mac-sector-'+lba+'" aria-label="Cylinder '+c+', head '+h+', sector '+(sector+1)+' of '+count+', LBA '+lba+(region?' · '+region.name:'')+'" data-title="Cylinder '+c+' · head '+h+' · sector '+(sector+1)+'/'+count+' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:'')+tooltipBad+tooltipF6+'" style="fill:transparent !important;" d="'+sectorArc(ri,ro,a0,a1)+'"></path>'}}}const empty=h<g.heads?'':'<text class="side-empty" x="120" y="120">NO HEAD</text>';host.insertAdjacentHTML('beforeend','<div class="diskside" data-glean-id="mac-disk-head-'+h+'"><div class="side-title"><span>DISK SIDE '+h+'</span><span>HEAD '+h+(h<g.heads?' · '+g.cylinders+' TRACKS':' · NOT PRESENT')+'</span></div><div class="diskfield" style="position:relative;">'+(h<g.heads?'<canvas id="diskCanvas-'+h+'" width="480" height="480" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>':'')+'<svg class="disk-svg" style="position:relative;z-index:1" viewBox="0 0 240 240" role="img" aria-label="'+(isForeign?'Disk':'Macintosh disk')+' side '+h+' with '+(h<g.heads?g.cylinders+' tracks':'no head')+'">'+paths+empty+'<circle class="hub" cx="120" cy="120" r="22"/><text class="hubtext" x="120" y="119">SIDE '+h+'</text><text class="hubtext" x="120" y="126">'+(isForeign?esc(g.hub||'CYL / SECTOR'):(g.variable?'GCR / LBA':'HD · MFM'))+'</text></svg></div></div>');if(h<g.heads)drawCanvasWedges(h,d,g.cylinders,0,108,24,densityLevels,new Set(),g)}const total=Math.min(d.total,Math.floor(bytes.length/(d.bps||512)));$('mapstart').textContent=isForeign?(d.geo||g).label+' · '+fmt(total)+' sectors × '+fmt(d.bps)+' B':d.mac.label+' · '+g.cylinders+' tracks · '+g.heads+' head'+(g.heads===1?'':'s')+' · '+fmt(total)+' sectors';$('mapend').textContent=isForeign?'Each wedge is one '+d.bps+'-byte logical sector'+(g.variable?' · zoned track lengths':'')+'; select a sector to inspect its LBA.':g.variable?'GCR zone bands: 12 / 11 / 10 / 9 / 8 sectors per track; each wedge is one 512-byte logical sector.':'18 sectors per track · each wedge is one 512-byte logical sector.';host.onclick=e=>{const hit=e.target.closest('.mac-map-cell[data-lba]');if(hit)showSector(Number(hit.dataset.lba))};return}const valid=d&&d.valid&&d.spt>0&&d.heads>0;if(!valid){host.innerHTML=[0,1].map(h=>'<div class="diskside" data-glean-id="disk-side-'+h+'"><div class="side-title"><span>Disk side '+h+'</span><span>GEOMETRY UNAVAILABLE</span></div><div class="diskfield"><svg class="disk-svg" viewBox="0 0 240 240" role="img" aria-label="Disk side '+h+' with no decoded geometry"><circle class="track-guide" cx="120" cy="120" r="108"/><circle class="track-guide" cx="120" cy="120" r="75"/><circle class="track-guide" cx="120" cy="120" r="42"/><circle class="hub" cx="120" cy="120" r="21"/><text class="side-empty" x="120" y="120">NO CHS DATA</text></svg></div></div>').join('');$('mapstart').textContent='Geometry unavailable';$('mapend').textContent='Raw sectors remain available below';return}
     const cylinders=Math.max(1,Math.ceil(d.total/(d.spt*d.heads))),drawCylinders=Math.min(cylinders,160),shownSectors=Math.min(d.spt,128),outer=108,inner=24,band=(outer-inner)/drawCylinders,densityLevels=buildSectorDensity(d),badClusters=buildBadClusterSet(d),usedBadSet=badClusters.size?usedBadClusters(d):new Set();syncFillLegend(densityLevels);
-    for(let h=0;h<2;h++){let paths='';if(h<d.heads){for(let c=0;c<drawCylinders;c++){const ro=outer-c*band,ri=outer-(c+1)*band;for(let s=0;s<shownSectors;s++){const lba=(c*d.heads+h)*d.spt+s;if(lba>=d.total)continue;const region=d.regions.find(r=>lba>=r.start&&lba<r.start+r.sectors),kind=region?region.kind:'data',density=densityLevels.get(lba)||{isF6:false,fillKind:null,isBadContent:false,percent:0,nonzero:0,byteCount:d.bps};const cluster=lba>=d.dataStart?2+Math.floor((lba-d.dataStart)/d.spc):-1,isBad=(badClusters.has(cluster)&&usedBadSet.has(cluster))||density.isBadContent,softBad=!isBad&&badClusters.has(cluster),a0=-Math.PI/2+s*2*Math.PI/d.spt,a1=-Math.PI/2+(s+1)*2*Math.PI/d.spt,tooltipF6=density.fillKind?' · '+fillLabel(density.fillKind,density.fillSig):'',tooltipBad=isBad?' · Bad sector (red)':softBad?' · Bad cluster marked in the FAT, reads OK (tinted red)':'';paths+='<path class="disk-sector '+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':'')+'" data-lba="'+lba+'"'+(density.isMarker?' data-unr="1"':'')+' data-glean-id="disk-sector-'+lba+'" aria-label="Side '+h+', cylinder '+c+', sector '+(s+1)+', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', bad cluster in the FAT shown tinted red':'')+'" data-title="Side '+h+' · cylinder '+c+' · sector '+(s+1)+' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:'')+tooltipBad+tooltipF6+'" style="fill:transparent !important;" d="'+sectorArc(ri,ro,a0,a1)+'"></path>'}}}
+    for(let h=0;h<2;h++){let paths='';if(h<d.heads){for(let c=0;c<drawCylinders;c++){const ro=outer-c*band,ri=outer-(c+1)*band;for(let s=0;s<shownSectors;s++){const lba=(c*d.heads+h)*d.spt+s;if(lba>=d.total)continue;const region=d.regions.find(r=>lba>=r.start&&lba<r.start+r.sectors),kind=region?region.kind:'data',density=densityLevels.get(lba)||{isF6:false,fillKind:null,isBadContent:false,percent:0,nonzero:0,byteCount:d.bps};const cluster=lba>=d.dataStart?2+Math.floor((lba-d.dataStart)/d.spc):-1,isBad=(badClusters.has(cluster)&&usedBadSet.has(cluster))||density.isBadContent,softBad=!isBad&&badClusters.has(cluster),a0=-Math.PI/2+s*2*Math.PI/d.spt,a1=-Math.PI/2+(s+1)*2*Math.PI/d.spt,tooltipF6=density.fillKind?' · '+fillLabel(density.fillKind,density.fillSig):'',tooltipBad=isBad?' · Bad sector (red)':softBad?' · Sector in a FAT-bad cluster, reads OK (tinted red)':'';paths+='<path class="disk-sector '+kind+(lba===selectedSector?' selected':'')+(selectedFileSectors.has(lba)?' file-highlight':'')+'" data-lba="'+lba+'"'+(density.isMarker?' data-unr="1"':'')+' data-glean-id="disk-sector-'+lba+'" aria-label="Side '+h+', cylinder '+c+', sector '+(s+1)+', LBA '+lba+', '+density.percent+' percent non-zero bytes'+(isBad?', bad sector shown in red':softBad?', sector in a FAT-bad cluster, shown tinted red':'')+'" data-title="Side '+h+' · cylinder '+c+' · sector '+(s+1)+' · LBA '+lba+' · raw non-zero bytes '+density.nonzero+'/'+density.byteCount+' ('+density.percent+'%)'+(region?' · '+region.name:'')+tooltipBad+tooltipF6+'" style="fill:transparent !important;" d="'+sectorArc(ri,ro,a0,a1)+'"></path>'}}}
       const guides=h<d.heads?'':'<text class="side-empty" x="120" y="120">NO HEAD</text>';host.insertAdjacentHTML('beforeend','<div class="diskside" data-glean-id="disk-side-'+h+'"><div class="side-title"><span>Disk side '+h+'</span><span>HEAD '+h+(h<d.heads?' · '+cylinders+' TRACKS':' · NOT PRESENT')+'</span></div><div class="diskfield" style="position:relative;">'+(h<d.heads?'<canvas id="diskCanvas-'+h+'" width="480" height="480" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>':'')+'<svg class="disk-svg" style="position:relative;z-index:1" viewBox="0 0 240 240" role="img" aria-label="Disk side '+h+' showing '+(h<d.heads?cylinders+' concentric tracks and '+d.spt+' sectors per track':'no decoded head')+'">'+paths+guides+'<circle class="hub" cx="120" cy="120" r="22"/><text class="hubtext" x="120" y="119">SIDE '+h+'</text><text class="hubtext" x="120" y="126">CYL / SECTOR</text></svg></div></div>');if(h<d.heads)drawCanvasWedges(h,d,drawCylinders,shownSectors,outer,inner,densityLevels,badClusters,null)}
     $('mapstart').textContent=cylinders+' cylinders · '+d.heads+' head'+(d.heads===1?'':'s');$('mapend').textContent='Select a sector wedge to inspect its LBA'+(cylinders>drawCylinders?' · first '+drawCylinders+' tracks shown':'')+(d.spt>shownSectors?' · first '+shownSectors+' sectors shown':'');host.onclick=e=>{const hit=e.target.closest('.disk-sector[data-lba]');if(!hit)return;const lba=Number(hit.dataset.lba);if(toggleFileFromSector(lba))return;showSector(lba);if(selectedFile&&disk.valid&&lba>=disk.dataStart){const cluster=2+Math.floor((lba-disk.dataStart)/disk.spc);if((selectedFile.chain||[]).includes(cluster))selectCluster(cluster)}};
   }
@@ -17271,7 +17311,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
         const fillerClass = fillKind ? ' filler' : '';
         const badClass = isBad ? ' bad-sector' : softBad ? ' bad-soft' : '';
         const tooltipF6 = fillKind ? ' · '+fillLabel(fillKind,null) : '';
-        const tooltipBad = isBad ? ' · Bad sector' : softBad ? ' · Bad cluster marked in the FAT (reads OK)' : '';
+        const tooltipBad = isBad ? ' · Bad sector' : softBad ? ' · Sector in a FAT-bad cluster (reads OK)' : '';
         
         cells+='<button type="button" class="track-sector '+kind+activeCls+fillerClass+badClass+'" data-lba="'+curLba+'" data-glean-id="geometry-sector-'+curLba+'" aria-label="Cylinder '+p.cylinder+', head '+h+', sector '+sec+' of '+count+', LBA '+curLba+'" data-title="C'+p.cylinder+' / H'+h+' / S'+sec+' of '+count+' · LBA '+curLba+tooltipBad+tooltipF6+'">'+sec+'</button>'
       }
