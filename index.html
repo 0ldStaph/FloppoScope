@@ -5212,6 +5212,108 @@ function decodeLinuxBoot(bytes){
     alloc:{free:Math.max(0,total-kLast-1),used:kLast+1,reserved:0,bad:0},allocNote:'No filesystem: sectors after the kernel are unused format filler.',
     fileEntries:entries,idLabel:'Part',kindLabel:'Kind'});
 }
+/* ---------- Minix filesystem (v1: 1 KB zones, 14- or 30-character names; magic 0x137F / 0x138F) ---------- */
+function decodeMinix(bytes){
+  const BS=1024;
+  const minixDate=t=>{if(!t)return '';const D=new Date(t*1000);if(isNaN(D))return '';return D.toISOString().slice(0,16).replace('T',' ')};
+  if(bytes.length<4*BS)return null;
+  const u16=o=>bytes[o]|(bytes[o+1]<<8);
+  const u32=o=>(bytes[o]|(bytes[o+1]<<8)|(bytes[o+2]<<16)|(bytes[o+3]<<24))>>>0;
+  const magic=u16(1024+16);
+  if(magic!==0x137f&&magic!==0x138f)return null;
+  const long=magic===0x138f,NAME=long?30:14,DIRENT=long?32:16;
+  const ninodes=u16(1024),nzones=u16(1024+2),imap=u16(1024+4),zmap=u16(1024+6),firstZone=u16(1024+8),logZs=u16(1024+10);
+  if(logZs!==0||!ninodes||!nzones||!imap||!zmap||firstZone<2+imap+zmap||firstZone>=nzones)return null;
+  if(nzones*BS>bytes.length)return null;
+  const inodeStart=(2+imap+zmap)*BS,inodeBlocks=Math.ceil(ninodes*32/BS);
+  if(inodeStart+inodeBlocks*BS>bytes.length)return null;
+  const inode=n=>{const o=inodeStart+(n-1)*32,zones=[];for(let i=0;i<9;i++)zones.push(u16(o+14+2*i));return {mode:u16(o),size:u32(o+4),mtime:u32(o+8),zones}};
+  const zoneOk=z=>z>=firstZone&&z<nzones;
+  if((inode(1).mode&0xf000)!==0x4000)return null;
+  let badZones=0,badRecords=0;
+  /* the data zones of an inode, up to its size: direct, then single- and double-indirect pointers (0 = hole) */
+  const dataZones=ino=>{
+    const need=ino.size?Math.ceil(ino.size/BS):0,z=[];
+    for(let i=0;i<7;i++)z.push(ino.zones[i]);
+    if(ino.zones[7])for(let k=0;k<BS/2;k++)z.push(u16(ino.zones[7]*BS+2*k));
+    if(ino.zones[8])for(let k=0;k<BS/2;k++){const ib=u16(ino.zones[8]*BS+2*k);for(let j=0;j<BS/2;j++)z.push(ib?u16(ib*BS+2*j):0)}
+    return z.slice(0,need);
+  };
+  /* a reader over the zones; a hole or an out-of-range pointer reads as zeros (out-of-range ones are counted as damage) */
+  const readerOf=(zs,size)=>{
+    const segs=[];let left=size;
+    for(const z of zs){if(left<=0)break;const take=Math.min(BS,left);segs.push(z&&zoneOk(z)?{off:z*BS,len:take}:{zero:true,len:take});left-=take}
+    return segReader(bytes,segs,size);
+  };
+  const entries=[],firstByInode=new Map();
+  let nFiles=0,nDirs=0,nLinks=0;
+  const kindOf=m=>{const t=m&0xf000;return t===0x4000?'Directory':t===0x8000?'File':t===0xa000?'Symbolic link':t===0x2000?'Character device':t===0x6000?'Block device':t===0x1000?'FIFO':'Other'};
+  const describe=(n,ino)=>{
+    const zs=dataZones(ino);
+    for(const z of zs)if(z&&!zoneOk(z))badZones++;
+    return {zs,chain:zs.filter(z=>z&&zoneOk(z)),reader:readerOf(zs,ino.size)};
+  };
+  const visitedDirs=new Set();
+  const walkDir=(n,path,depth)=>{
+    if(depth>12||visitedDirs.has(n))return;
+    visitedDirs.add(n);
+    const ino=inode(n),d=describe(n,ino);
+    nDirs++;
+    if(path)entries.push({name:path.split('/').pop(),path,size:ino.size,directory:true,deleted:false,cluster:d.chain.length?d.chain[0]:0,chain:d.chain,modified:minixDate(ino.mtime),attr:0,kind:'Directory',reader:null});
+    const raw=d.reader(ino.size===undefined?0:ino.size);
+    for(let p=0;p+DIRENT<=raw.length;p+=DIRENT){
+      const child=raw[p]|(raw[p+1]<<8);
+      let nm='';for(let i=0;i<NAME;i++){const c=raw[p+2+i];if(!c)break;nm+=c>=0x20&&c<0x7f?String.fromCharCode(c):'?'}
+      if(!child||nm==='.'||nm==='..')continue;
+      if(child>ninodes){badRecords++;continue}
+      walkNode(child,(path?path+'/':'')+segName(nm||'(unnamed)'),depth+1);
+    }
+  };
+  const walkNode=(n,path,depth)=>{
+    const ino=inode(n);
+    if((ino.mode&0xf000)===0x4000)return walkDir(n,path,depth);
+    const name=path.split('/').pop(),mtime=minixDate(ino.mtime),prev=firstByInode.get(n);
+    /* a second name for an inode already listed is a hard link: it points at the same data and has no chain of its own */
+    if(prev){nLinks++;entries.push({name,path,size:ino.size,directory:false,deleted:false,cluster:prev.cluster,chain:[],modified:mtime,attr:0,kind:'Hard link to '+prev.path,reader:prev.reader});return}
+    const d=describe(n,ino);
+    nFiles++;
+    const item={name,path,size:ino.size,directory:false,deleted:false,cluster:d.chain.length?d.chain[0]:0,chain:d.chain,modified:mtime,attr:0,kind:kindOf(ino.mode),reader:d.reader};
+    firstByInode.set(n,item);entries.push(item);
+  };
+  walkDir(1,'',0);
+  /* free zones come from the zone bitmap (bit 0 is reserved; zone z is bit z-firstZone+1) */
+  const zmapStart=(2+imap)*BS;
+  let freeZones=0;
+  for(let z=firstZone;z<nzones;z++){const b=z-firstZone+1;if(!((bytes[zmapStart+(b>>3)]>>(b&7))&1))freeZones++}
+  const total=Math.floor(bytes.length/512);
+  const blocksSet=(from,to)=>{const s=new Set();for(let b=from;b<to;b++){s.add(2*b);s.add(2*b+1)}return s};
+  const regions=regionsFrom(total,[
+    {name:'Boot block',kind:'boot',lbas:blocksSet(0,1)},
+    {name:'Superblock and bitmaps',kind:'fat',lbas:blocksSet(1,2+imap+zmap)},
+    {name:'Inode table',kind:'root',lbas:blocksSet(2+imap+zmap,firstZone)}
+  ],'Data zones');
+  const facts=[
+    ['Filesystem','Minix v1'+(long?' (30-character names)':' (14-character names)')],
+    ['Zone (block) size','1024 B'],
+    ['Zones',fmtN(nzones)+' ('+fmtN(firstZone)+' metadata, '+fmtN(nzones-firstZone)+' data)'],
+    ['Inodes',fmtN(ninodes)],
+    ['Files',fmtN(nFiles)],
+    ['Directories',fmtN(nDirs)],
+    ['Hard links',fmtN(nLinks)]
+  ];
+  const bootRows=[
+    ['—','Container','Minix v1 filesystem · 1 KB zones · '+(long?'30':'14')+'-character names'],
+    ['—','Zones',fmtN(nzones)+' × 1024 B'],
+    ['—','Contents',fmtN(nFiles)+' file(s) · '+fmtN(nDirs)+' directory(ies)'+(nLinks?' · '+fmtN(nLinks)+' hard link(s)':'')]
+  ];
+  if(badZones)bootRows.push(['—','Damaged pointers',fmtN(badZones)+' zone pointer(s) lie outside the data zones']);
+  if(badRecords)bootRows.push(['—','Malformed records',fmtN(badRecords)+' directory entr'+(badRecords===1?'y':'ies')+' name an inode outside the inode table']);
+  return baseDisk({valid:false,foreign:true,fsType:'MINIX',formatLabel:'Minix v1 filesystem'+(long?' (30-character names)':'')+' · 1 KB zones',name:'Minix v1 filesystem',volLabel:'',bps:512,total,actualSectors:total,usable:total,regions,
+    boot:bootRows,bootFacts:[['Type','Minix v1 filesystem'],['Zones',fmtN(nzones)],['Inodes',fmtN(ninodes)]],
+    bootLabel:'Superblock',bootNote:'Minix v1 keeps its superblock in block 1 (sectors 2–3). Free space comes from the zone bitmap; hard links share the data of the inode they name.',
+    alloc:{free:freeZones*2,used:(nzones-freeZones)*2,reserved:0,bad:0},allocNote:'Free zones come from the Minix zone bitmap.',
+    fileEntries:entries,idLabel:'First zone',kindLabel:'Type',lbaLabel:l=>'sector '+l});
+}
 /* ---------- Intel iRMX 86 named-file volumes (iRMX-86 floppy / hard-disk images) ---------- */
 /* Volume layout (byte offsets, little-endian): ISO 'VOL1' label at 768; iRMX volume information at 384 (name, file driver, block size, volume size,
    fnode count, fnode start, fnode size, root fnode). Fnodes (file descriptors) form the fnode file; each holds up to 8 {blocks:2, first block:3} extents
@@ -5356,7 +5458,7 @@ function detect(bytes,name,hint){
       regions:[{name:'Image',start:0,sectors:total,kind:'data'}],boot:[['—','Recognised format',sn.label],['—','Note',sn.msg]],
       bootFacts:[['Recognised format',sn.label],['Status','Not decoded'],['Note',sn.msg]],bootLabel:'Image start',bootNote:sn.msg});
   }
-  const tries=[()=>decodeIpf(bytes),()=>decodeIso9660(bytes),()=>decodeLinuxBoot(bytes),()=>decodeOds2(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeQuarterback(bytes),()=>decodeIffDisk(bytes),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeLdos(bytes,name),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeCpmProbe(bytes,hint),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
+  const tries=[()=>decodeIpf(bytes),()=>decodeIso9660(bytes),()=>decodeLinuxBoot(bytes),()=>decodeMinix(bytes),()=>decodeOds2(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeQuarterback(bytes),()=>decodeIffDisk(bytes),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeLdos(bytes,name),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeCpmProbe(bytes,hint),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
   for(const t of tries){
     let r=null;
     try{r=t()}catch(err){r=null}
@@ -6422,11 +6524,14 @@ function altOpts(kind,best){
    Orange: some sector recovered only by an alternate read.
    Yellow: every sector recovered, but some only on some passes (needs more than one revolution; a single revolution read again with another clock-recovery setting is an alternate read, so it is Orange).
    Green: every sector read cleanly on every pass. */
-function readBadgeOf(layout){
+function readBadgeOf(layout,geo){
   let red=0,blue=0,orange=0,yellow=0,n=0;
+  /* IBM only: a record outside the decoded layout that has the layout's sector size (e.g. a trailing ID after the last sector) is a stray the decoder ignores, so it is left out of the badge, as it is left out of the sector totals */
+  const ibmG=geo&&geo.spt&&geo.size?geo:null,base=(ibmG&&ibmG.base)||1;
   for(const tl of (Array.isArray(layout)?layout:[])){
     for(const q of ((tl&&tl.sectors)||[])){
       if(q.orphan)continue;
+      if(ibmG&&q.r!==undefined&&q.size===ibmG.size&&(q.r<base||q.r>=base+ibmG.spt))continue;
       n++;
       if(q.lost||!q.hasData||q.short||(!q.dOk&&(q.weak||!q.idOk))){red++;continue}
       if(!q.dOk){if(q.sameBad)blue++;else red++;continue}
@@ -6506,7 +6611,7 @@ function decodeAll(src,best){
       }
     }
     try{analyzeTrack(kind,t,all,kind==='c64'?wantT:want,anoms)}catch(_){}
-    if(kind!=='ibm'){try{const tl=trackLayoutGen(kind,t,all);tl.indexed=t.src==='flux'?!!t.indexed:!t.nib;layout.push(tl)}catch(_){}}
+    if(kind!=='ibm'){try{const tl=trackLayoutGen(kind,t,all,want);tl.indexed=t.src==='flux'?!!t.indexed:!t.nib;layout.push(tl)}catch(_){}}
     if(kind==='ibm'){try{
       const tl=trackLayout(t,all);tl.indexed=t.src==='flux'?!!t.indexed:!t.nib;layout.push(tl);
       for(const q of tl.sectors)if(q.short)anoms.push({cat:'short-sector',track:'C'+t.cyl+' H'+t.head,msg:'sector '+q.r+': the ID announces '+q.size+' bytes but only about '+q.keptBytes+' are recorded before gap filler follows (data field is cut short)'});
@@ -6644,7 +6749,7 @@ function trackLayout(t,all){
   return {cyl:t.cyl,head:t.head,ms,sectors:out};
 }
 /* Physical layout of one Amiga / Apple II / C64 track, from the positions the decoder recorded for each sector */
-function trackLayoutGen(kind,t,all){
+function trackLayoutGen(kind,t,all,want){
   const a0=all[0],cells=(kind==='amiga'&&a0.ownEnd)?Math.max(a0.revCells||1,a0.ownEnd):(a0.revCells||1); /* Amiga: the longer of the cell count and the flux-timed revolution end, so a sector just before the index is kept */
   let ms=0;try{const f=t.get(0);let sum=0;for(let i=0;i<f.length;i++)sum+=f[i];ms=sum/1e6}catch(_){}
   const others=[];for(const arr of all)for(const q of arr)if(!q._alt&&!q.unsupported13)others.push(q);
@@ -6759,6 +6864,25 @@ function trackLayoutGen(kind,t,all){
       });
       out.sort((x,y)=>x.a-y.a);
     }
+  }
+  /* Amiga: a sector that was never found leaves no trace, so a track with missing sectors (or none at all) would show a short or empty ring while the analysis counts them as unreadable. Put a red placeholder in each empty slot, as for Mac. With no sector found on the track its slots are spread evenly round the ring, since their positions are unknown. */
+  if(kind==='amiga'&&want>0){
+    const tn0=out.length?out[0].tn:t.cyl*2+t.head,have=new Set();
+    for(const q of out)if(q.tn===tn0&&q.sn>=0&&q.sn<want)have.add(q.sn);
+    const miss=[];for(let k=0;k<want;k++)if(!have.has(k))miss.push(k);
+    const placeholder=(sn,pos)=>({name:'sector '+sn+' (track '+t.cyl+' side '+t.head+', 512 B) · not found',tn:tn0,sn,size:512,idOk:false,hasData:false,dOk:false,lost:true,deleted:false,weak:false,short:false,keptBytes:512,a:pos,b:Math.min(1,pos+0.0006),c0:null,d:Math.min(1,pos+0.0006),lba:-1});
+    if(miss.length&&!out.length){
+      miss.forEach((sn,j)=>out.push(placeholder(sn,j/miss.length)));
+    }else if(miss.length&&out.length>=2){
+      const srt=out.slice().sort((x,y)=>x.a-y.a),n=srt.length,gaps=srt.map((q,i)=>{let g=srt[(i+1)%n].a-q.a;if(g<=0)g+=1;return g}),pitch=gaps.slice().sort((x,y)=>x-y)[n>>1];
+      const left=miss.slice();
+      srt.forEach((q,i)=>{
+        const k=Math.round(gaps[i]/pitch)-1;
+        if(gaps[i]<pitch*1.5||k<1)return;
+        for(let j=0;j<k&&left.length;j++){const sn=left.shift();out.push(placeholder(sn,(q.a+pitch*(j+1))%1))}
+      });
+    }
+    out.sort((x,y)=>x.a-y.a);
   }
   return {cyl:t.cyl,head:t.head,ms,sectors:out,tail:a0.tail?{a:f(a0.tail.at),n:a0.tail.n}:undefined};
 }
@@ -7031,7 +7155,7 @@ function sharpDiskBasic17(anoms,map,res,best){
   if(!n)return false;
   const have=[...trk].filter(([k,g])=>g.has17).map(([k])=>+/^C(\d+)/.exec(k)[1]);
   const lo=Math.min(...have),hi=Math.max(...have);
-  const note='Sharp MZ Disk BASIC format: '+with17+' of '+trk.size+' tracks (cylinders '+lo+'–'+hi+') carry a trailing 17th address mark after the 16 real sectors — ID 17, announced as 256 B but cut short, with a bad checksum. It is a formatter leftover, not part of the file system'+(hi<res.geo.cyls-1?'; cylinders '+(hi+1)+'–'+(res.geo.cyls-1)+' have only the 16 sectors':'')+'. All 16 real sectors per track verified, so these '+n+' findings are treated as expected, not copy protection.';
+  const note='Sharp MZ Disk BASIC format: '+with17+' of '+trk.size+' tracks (cylinders '+lo+'–'+hi+') carry a trailing 17th address mark after the 16 real sectors — ID 17, announced as 256 B but cut short, with a bad checksum. It is a formatter leftover, not part of the file system'+(hi<res.geo.cyls-1?'; cylinders '+(hi+1)+'–'+(res.geo.cyls-1)+' have only the 16 sectors':'')+'. Their data checksums fail (CRC errors), but all 16 real sectors per track verified, and these records sit outside the sector layout, so they are not copy protection.';
   for(const a of anoms)if(a.fmt17)a.fmtNote=note;
   return true;
 }
@@ -7070,7 +7194,7 @@ function trailingUnformatted(anoms,map,res,best){
   }
   if(!hit.length)return false;
   const cyls=[...new Set(hit.map(x=>x.c))].sort((a,b)=>a-b);
-  const note='Cylinders '+cyls[0]+'–'+cyls[cyls.length-1]+' hold no formatted sectors (only unrecorded noise); cylinders 0–'+last+' decode completely. This is a '+(last+1)+'-track disk imaged on a 40-track drive, not copy protection.';
+  const note='Cylinders '+cyls[0]+'–'+cyls[cyls.length-1]+' were read but hold no formatted sectors (only unrecorded noise), so the read range is wider than the formatted area; cylinders 0–'+last+' decode completely ('+(last+1)+' cylinders × '+heads+' heads). Not copy protection.';
   for(const x of hit){x.a.info=true;x.a.unfmt=true;x.a.unfmtNote=note}
   return true;
 }
@@ -8026,7 +8150,7 @@ function convert(ab,name,extra){
   const covered=new Set(src.tracks.map(t=>t.cyl+'.'+t.head)).size;
   const report=summarize(src,best,res,covered,anoms);if(synth)report.push(syntheticRow(synth));
   if(src.label==='G64'){try{for(const r of g64DensityRows(src))report.push(r)}catch(_){}}
-  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:(res.hyper?'Atari ST Hyperformat image':'MFM sector image'),amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,readBadge:readBadgeOf(dec.layout),tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0,hyper:!!res.hyper,s11Bad:res.s11Bad,s11Tracks:res.s11Tracks};
+  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:(res.hyper?'Atari ST Hyperformat image':'MFM sector image'),amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,readBadge:readBadgeOf(dec.layout,best.kind==='ibm'?res.geo:null),tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0,hyper:!!res.hyper,s11Bad:res.s11Bad,s11Tracks:res.s11Tracks};
 }
 /* cheap structural parse for the file list (DMK / TD0 only) */
 function peek(b,name){const k=detect(b,name);if(k==='DMK')return parseDMK(b,name);if(k==='TD0')return parseTD0(b);return null}
@@ -10405,7 +10529,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.7'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.8'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10623,7 +10747,14 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
       const d=disk;if(!d)return '';
       const fi=fluxInfo,hint=(fi&&fi.hint)||{},rh=(retroInfo&&retroInfo.hint)||{};
       let tr=null,modes=new Set();
-      if(fi&&fi.layout&&fi.layout.tracks&&fi.layout.tracks.length){tr=fi.layout.tracks.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.filter(q=>!q.orphan).length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));
+      if(fi&&fi.layout&&fi.layout.tracks&&fi.layout.tracks.length){
+        /* Sectors per track is the disk's decoded geometry: missing or unreadable sectors leave holes in a track, they do not change its sector count. A track shows more only when it really holds more sectors than the geometry. */
+        const spt=(!/^(c64|mac|apple)$/.test(fi.fmt||'')&&fi.geo&&fi.geo.spt)||0; /* zoned formats (C64, Mac, Apple) really do change sector count between zones: keep their counts */
+        /* IBM: only sectors whose IDs lie inside the geometry count; the decoder ignores other IDs as stray (a trailing ID-after-the-last-sector, say). A track with no sectors is unformatted and is left out. */
+        const ibm=fi.fmt==='ibm',base=(fi.geo&&fi.geo.base)||1;
+        const gsz=(fi.geo&&fi.geo.size)||0;
+        const inGeo=q=>!ibm||!spt||q.r===undefined||(q.size&&gsz&&q.size!==gsz)||(q.r>=base&&q.r<base+spt); /* sectors of another size (a mixed-size track) always count */
+        tr=fi.layout.tracks.map(t=>{const own=t.sectors.filter(q=>!q.orphan&&inGeo(q)),found=own.length;return {cyl:t.cyl,head:t.head,n:found===0?0:(spt&&found<=spt?spt:found),sz:((own[0]||t.sectors[0]||{}).size)||d.bps}});
         const FM={ibm:'MFM',amiga:'Amiga MFM',c64:'GCR (C64)',mac:'GCR (Mac)',apple:'GCR (Apple II)'};if(FM[fi.fmt])modes.add(FM[fi.fmt])}
       else{const cx=rh.cpcTracks||(d.fsType==='IRMX86'?hint.irmxLayout:null);
         if(cx&&cx.length){tr=cx.map(t=>({cyl:t.cyl,head:t.head,n:t.sectors.length,sz:(t.sectors[0]&&t.sectors[0].size)||d.bps}));for(const t of cx)modes.add(t.fm?'FM':'MFM')}}
@@ -10635,8 +10766,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
         const out=sizes.slice(0,3).map(sz=>{const ns=[...bySize.get(sz).keys()].sort((a,b)=>b-a);return (ns.length>1?ns.join('/'):ns[0])+'×'+sz+' B'+(ns.length>1?(zoneFmt?' (zoned)':' (varies)'):'')});
         return out.join(' + ')+(sizes.length>3?' + '+(sizes.length-3)+' more':'')+(sizes.length>1?' (mixed)':'');
       };
-      if(tr){for(const t of tr){if(t.cyl+1>cyl)cyl=t.cyl+1;if(t.head+1>heads)heads=t.head+1}
-        const n=cyl*heads,rec=tr.length;
+      if(tr){const pop=tr.filter(t=>t.n>0);for(const t of pop){if(t.cyl+1>cyl)cyl=t.cyl+1;if(t.head+1>heads)heads=t.head+1}
+        const n=cyl*heads,rec=pop.length;
         return cyl+' cyl × '+heads+' head'+(heads===1?'':'s')+(rec!==n?' ('+rec+' track'+(rec===1?'':'s')+' recorded)':'')+' · '+group(tr)+(modes.size?' · '+[...modes].join(' / '):'')}
       const g=imageGeometry(d);if(!g||!(g.cylinders>0)||!(g.heads>0))return '';
       let list;
@@ -11142,6 +11273,12 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
           if(r.flux.missing)add('error','sec-missing',fmt(r.flux.missing)+' of '+fmt(r.flux.total)+' sector(s) unreadable or missing'+(row('Unreadable/missing sectors')?' ('+row('Unreadable/missing sectors')+')':''));
           if(r.flux.bad)add('error','sec-crc',fmt(r.flux.bad)+' sector(s) read with checksum errors'+(row('Sectors with errors')?' (e.g. '+row('Sectors with errors')+')':''));
         }
+        const gs=fluxInfo.geo&&fluxInfo.geo.spt;
+        if(gs&&fluxInfo.fmt==='ibm'){ /* sectors outside the decoded layout (e.g. Sharp MZ trailing ID 17) that fail their data checksum: report them as CRC errors, but keep them out of the layout counts */
+          const base=fluxInfo.geo.base||1,ids=new Set(),trk=new Set();let nOut=0;
+          for(const t of ((fluxInfo.layout&&fluxInfo.layout.tracks)||[]))for(const q of t.sectors)if(!q.orphan&&q.r!==undefined&&q.hasData&&!q.dOk&&(!fluxInfo.geo.size||!q.size||q.size===fluxInfo.geo.size)&&(q.r<base||q.r>=base+gs)){nOut++;ids.add(q.r);trk.add(t.cyl+'.'+t.head)}
+          if(nOut)add('warn','sec-crc',fmt(nOut)+' sector(s) outside the '+gs+'-sector layout (ID '+[...ids].sort((a,b)=>a-b).join(', ')+') on '+fmt(trk.size)+' track(s) fail the data checksum (CRC errors). They are not part of the image and are not in the sector totals.');
+        }
         const an=row('Protection / anomaly scan');
         if(an&&!/^Nothing unusual/i.test(an))add('warn','protection',an);
         if(/^Signature/i.test(row('Assessment')))add('warn','protection','Signature typical of copy protection or a non-standard format');
@@ -11304,6 +11441,8 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
   };
 
   /* ---------- report ---------- */
+  /* plain code-unit order, so the same library always gives the same sequence (no locale or collation differences between machines) */
+  function cmpCodeUnits(x,y){x=String(x||'');y=String(y||'');return x<y?-1:x>y?1:0}
   function reportModel(lib0){
     const lib=lib0||library,rows=lib.items.map(it=>{
       const r=it.result;
@@ -11312,7 +11451,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
         filesystem:r?r.fs:'',volume:r?r.vol:'',serial:r&&!r.failed?(r.serial||''):'',filesBytes:r&&!r.failed&&r.usage?r.usage.used:null,capacityBytes:r&&!r.failed&&r.usage?r.usage.cap:null,unmappedBytes:r&&!r.failed&&r.usage&&r.usage.unmapped!==null?r.usage.unmapped:null,unmappedDeletedBytes:r&&!r.failed&&r.usage&&r.usage.unmapped!==null?r.usage.delRemnant:null,files:r&&!r.failed?r.files:null,folders:r&&!r.failed?r.dirs:null,deleted:r&&!r.failed?r.deleted:null,
         errors:r?r.nErr:null,warnings:r?r.nWarn:null,flux:r?r.flux:null,issues:r?r.errors.map(e=>({severity:e.sev,kind:e.kind,message:e.msg})):[]};
     });
-    const sum={total:rows.length,error:0,warn:0,ok:0,pending:0,failed:0};
+    const sum={total:rows.length,error:0,warn:0,ok:0,blank:0,pending:0,failed:0};
     const kinds=new Map(),fss=new Map();
     for(const x of rows){
       sum[x.status]++;
@@ -11324,7 +11463,7 @@ GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoa
     return {tool:'FloppoScope',generated:(lib.analyzedAt||new Date()).toISOString(),root:lib.root,single:!!lib.single,summary:sum,
       issueTypes:[...kinds.values()].sort((a,b)=>(b.severity==='error')-(a.severity==='error')||b.images-a.images),
       formats:[...fss.values()].sort((a,b)=>b.images-a.images),
-      images:rows.sort((a,b)=>({error:0,warn:1,pending:2,ok:3}[a.status]-{error:0,warn:1,pending:2,ok:3}[b.status])||libCollator.compare(a.path,b.path))};
+      images:rows.sort((a,b)=>cmpCodeUnits(a.folder,b.folder)||cmpCodeUnits(a.name,b.name))};
   }
   function reportHtml(m){
     const E=esc,when=new Date(m.generated).toLocaleString(),s=m.summary,analyzed=s.total-s.pending;
