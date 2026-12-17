@@ -10529,7 +10529,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.9'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.10'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -15521,7 +15521,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
     hh.addEventListener('mouseleave',hubResetAll);
   }catch(_){}
   /* ---------- level-of-detail colour layer for zoomed views (drawn only for what is visible) ---------- */
-  const LOD={on:false,canvas:null,ppu:1,x0:0,y0:0,x1:0,y1:0,usedByte:false,usedSmooth:false};
+  const LOD={on:false,canvas:null,ppu:1,x0:0,y0:0,x1:0,y1:0,usedByte:false,usedSmooth:false,mode:null,gap:false,smoothN:64,pBw:Infinity,pCw:Infinity,pThick:Infinity,pArc:Infinity};
   /* is the annular sector (radii ro>ri, angles a0..a1, centre-relative canvas units) inside the visible rectangle? */
   function lodVisible(ro,ri,a0,a1){
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
@@ -15535,13 +15535,17 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
     p.push(v===0?'#dfe3ea':v===255?'hsl(240, 85%, 40%)':v===0xF6?'#94a3b8':(v>=32&&v<=126)?'hsl(300,100%,'+Math.round(42+(v-32)/94*18)+'%)':(v<32||v===127)?'#19c7e0':'hsl('+Math.round(22+(v-128)/127*30)+',92%,52%)')}return p})();
   const LOD_CNT=new Uint8Array(256);
   function lodSector(ctx,startByte,secLen,a0,a1,ro,ri){
+    /* Zoomed colour layer. zRedraw picks ONE palette for the whole disk at each zoom level (LOD.mode): 'byte' = one bar per byte (LOD_PAL),
+       'smooth' = 16-byte smoothed entropy, null = the overview mapping. 'probe' only measures the sectors, so no sector can pick its own palette. */
+    if(!LOD.mode)return false;
     const data=bytes.subarray(startByte,Math.min(startByte+secLen,bytes.length)),len=data.length;if(!len)return false;
     const ppu=LOD.ppu,arcLen=(ro+ri)/2*(a1-a0)*ppu,thick=(ro-ri)*ppu,bw=arcLen/len,cw=arcLen/64;
+    if(LOD.mode==='probe'){if(bw<LOD.pBw)LOD.pBw=bw;if(cw<LOD.pCw)LOD.pCw=cw;if(thick<LOD.pThick)LOD.pThick=thick;if(arcLen<LOD.pArc)LOD.pArc=arcLen;return true}
     const fill=(r0,r1,x0,x1,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,r0,x0,x1);ctx.arc(0,0,r1,x1,x0,true);ctx.closePath();ctx.fill()};
-    if(bw>=1.2&&thick>=4){
+    if(LOD.mode==='byte'){
       /* byte view: one long radial bar per byte, spanning the full track thickness, first byte at the sector start, clockwise */
       LOD.usedByte=true;
-      const da=(a1-a0)/len,rm=(ro+ri)/2,gap=bw>=5,pa=gap?0.5/(ppu*rm):0,ext=gap?0:0.4/(ppu*rm);
+      const da=(a1-a0)/len,rm=(ro+ri)/2,gap=LOD.gap,pa=gap?0.5/(ppu*rm):0,ext=gap?0:0.4/(ppu*rm);
       let c=0;
       while(c<len){
         const col=LOD_PAL[data[c]];let e=c+1;
@@ -15551,10 +15555,9 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
       }
       return true;
     }
-    if(cw<2.5)return false;                       /* too small to gain anything: use the standard coarse blocks */
     /* smoothed entropy: more, narrower blocks; each block's entropy is taken over a 16-byte window centred on it */
     LOD.usedSmooth=true;
-    const N=arcLen/128>=1.5?128:64,win=Math.min(16,len),isHigh=calcEntropy(data)>7.2,req=isHigh?12:4,str=new Uint8Array(len);
+    const N=LOD.smoothN,win=Math.min(16,len),isHigh=calcEntropy(data)>7.2,req=isHigh?12:4,str=new Uint8Array(len);
     let run=0;for(let i=0;i<len;i++){const b=data[i];if(b>=32&&b<=126){run++;if(run===req){for(let j=i-req+1;j<=i;j++)str[j]=1}else if(run>req)str[i]=1}else run=0}
     const da=(a1-a0)/N,bpc=len/N,maxE=Math.log2(win)||1;
     for(let j=0;j<N;j++){
@@ -15573,6 +15576,7 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
     }
     return true;
   }
+
   /* ---------- Disk layout zoom / pan / single-side view ---------- */
   const ZMAX=64,ZCANVAS_MAX=3072;
   const Z={s:[{k:1,fx:0,fy:0},{k:1,fx:0,fy:0}],link:true,side:'both',panning:false,justDragged:false,hover:false,timer:null};
@@ -15636,9 +15640,20 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
         try{LOD_PAL[0]=(getComputedStyle(document.documentElement).getPropertyValue('--artifact-empty')||'').trim()||'#dfe3ea'}catch(_){}   /* 00 bytes use the same colour as the zoomed-out view's empty areas */
         const a=dpr*st.k*W/480,tx=st.fx*W,ty=st.fy*W,s=480/(st.k*W);
         ctx.setTransform(a,0,0,a,dpr*tx,dpr*ty);
-        LOD.on=true;LOD.canvas=lc;LOD.ppu=a;LOD.usedByte=false;LOD.usedSmooth=false;
-        LOD.x0=-tx*s-240-2;LOD.x1=(W-tx)*s-240+2;LOD.y0=-ty*s-240-2;LOD.y1=(W-ty)*s-240+2;
-        try{job()}finally{LOD.on=false;LOD.canvas=null}
+        const vx0=-tx*s-240-2,vx1=(W-tx)*s-240+2,vy0=-ty*s-240-2,vy1=(W-ty)*s-240+2;
+        LOD.on=true;LOD.canvas=lc;LOD.ppu=a;
+        /* pass 1: measure every sector of the whole disk (no culling, nothing painted), then pick ONE palette for all of it */
+        LOD.mode='probe';LOD.pBw=LOD.pCw=LOD.pThick=LOD.pArc=Infinity;
+        LOD.x0=-1e9;LOD.x1=1e9;LOD.y0=-1e9;LOD.y1=1e9;
+        try{job()}catch(_){}
+        const pb=LOD.pBw,pc=LOD.pCw,pt=LOD.pThick,pa=LOD.pArc;
+        LOD.mode=!isFinite(pb)?null:(pb>=1.2&&pt>=4)?'byte':(pc>=2.5?'smooth':null);
+        LOD.gap=pb>=5;LOD.smoothN=pa/128>=1.5?128:64;
+        /* pass 2: paint the visible part with that same palette */
+        ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,px,px);ctx.setTransform(a,0,0,a,dpr*tx,dpr*ty);
+        LOD.usedByte=false;LOD.usedSmooth=false;
+        LOD.x0=vx0;LOD.x1=vx1;LOD.y0=vy0;LOD.y1=vy1;
+        try{job()}finally{LOD.on=false;LOD.canvas=null;LOD.mode=null}
         used=used||LOD.usedByte;sm=sm||LOD.usedSmooth;
         lc.style.display='block';lc.style.transform='';lc._st={k:st.k,fx:st.fx,fy:st.fy};
       });
