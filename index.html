@@ -854,6 +854,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
         <label><input type="checkbox" id="expHfe"><span class="exp-t"><b>HFE</b> — HxC Floppy Emulator <span class="muted">(PC MFM DD/HD disks)</span></span></label>
         <label><input type="checkbox" id="expDsk"><span class="exp-t"><b>DSK</b> — Extended CPC DSK <span class="muted">(keeps sector IDs, order and sizes; bad sectors flagged in ST1/ST2)</span></span></label>
         <label><input type="checkbox" id="expDc42"><span class="exp-t"><b>DC42</b> — Apple Disk Copy 4.2 with the 12-byte sector tags <span class="muted">(Macintosh/Lisa 400K and 800K GCR disks; tags come from the flux or an existing DC42, with both checksums)</span></span></label>
+        <label><input type="checkbox" id="expWoz"><span class="exp-t"><b>WOZ 2</b> — Applesauce bit-stream image <span class="muted">(Apple II 5.25-inch: from A2R, NIB or WOZ sources; other sources are skipped)</span></span></label>
         <label><input type="checkbox" id="expVzd"><span class="exp-t"><b>VZ DSK</b> — corrected VZ DOS image, 99,185 bytes <span class="muted">(VZ200/VZ300 disks only; 2,480-byte tracks, rebuilt as a freshly formatted disk)</span></span></label>
         <label><input type="checkbox" id="expVzdOld"><span class="exp-t"><b>VZ DSK (early)</b> — 98,560-byte VZ DOS image <span class="muted">(early/legacy layout, 2,464-byte tracks; only for tools that still need it)</span></span></label>
         <label><input type="checkbox" id="expFiles"><span class="exp-t"><b>Files</b> — extract every file into a folder per disk</span></label>
@@ -5722,8 +5723,9 @@ function pllThr(fl,cell,sc,gl){
 }
 function extFlux(track,rev){
   const fl=track.get(rev),nx=track.revCount>1?track.get((rev+1)%track.revCount):fl;
-  const k=Math.min(nx.length,9000),o=new Float64Array(fl.length+k);
-  o.set(fl);o.set(nx.subarray(0,k),fl.length);return o;
+  const tl=track.tailOf?track.tailOf(rev):null,tn=tl?tl.length:0; /* leftover of this capture comes before the next revolution in time */
+  const k=Math.min(nx.length,9000),o=new Float64Array(fl.length+tn+k);
+  o.set(fl);if(tn)o.set(tl,fl.length);o.set(nx.subarray(0,k),fl.length+tn);return o;
 }
 function withWrap(bits){
   const extra=Math.min(bits.length,24000);
@@ -5812,11 +5814,13 @@ function decodeAmiga(bits){
 const A62=[0x96,0x97,0x9A,0x9B,0x9D,0x9E,0x9F,0xA6,0xA7,0xAB,0xAC,0xAD,0xAE,0xAF,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,0xB9,0xBA,0xBB,0xBC,0xBD,0xBE,0xBF,0xCB,0xCD,0xCE,0xCF,0xD3,0xD6,0xD7,0xD9,0xDA,0xDB,0xDC,0xDD,0xDE,0xDF,0xE5,0xE6,0xE7,0xE9,0xEA,0xEB,0xEC,0xED,0xEE,0xEF,0xF2,0xF3,0xF4,0xF5,0xF6,0xF7,0xF9,0xFA,0xFB,0xFC,0xFD,0xFE,0xFF];
 const A62INV=(()=>{const t=new Int16Array(256).fill(-1);A62.forEach((v,i)=>t[v]=i);return t})();
 const DOS_L2P=[0,13,11,9,7,5,3,1,14,12,10,8,6,4,2,15];
+const PRODOS_ORDER=[0,14,13,12,11,10,9,8,7,6,5,4,3,2,1,15];
 function nibbles(bits){const o=[],at=[];let l=0;for(let i=0;i<bits.length;i++){l=(l<<1)|bits[i];if(l&0x80){o.push(l&255);at.push(Math.max(0,i-7));l=0}}o.at=at;return o}
 function decodeApple(bits){
   const nb=nibbles(bits),res=[],n=nb.length,lay=[],NA=k=>nb.at[Math.min(k,n-1)];
   const d44=(a,b)=>((a<<1)|1)&b;
   for(let i=0;i<n-11;i++){
+    if(nb[i]===0xd5&&nb[i+1]===0x9d){const r=rw18Sector(nb,i,n,NA);if(r){const so=r.so;so.bitAt=NA(i);res.push(so);lay.push(Object.assign({k:so.trk+'.'+so.sec,name:'sector '+so.sec+' (track '+so.trk+', 768 B, RWTS18)',tn:so.trk,sn:so.sec,size:768,idOk:true,at:NA(i),idEnd:NA(i+5)+8,hasData:false},r.lay));i=r.end-1}continue}
     if(nb[i]!==0xd5||nb[i+1]!==0xaa)continue;
     if(nb[i+2]===0xb5){res.push({unsupported13:true});continue}
     if(nb[i+2]!==0x96)continue;
@@ -5837,6 +5841,12 @@ function decodeApple(bits){
   }
   res.layout=lay;res.revCells=bits.revCells||bits.length;
   return res;
+}
+/* Standard 6-and-2 layout: aux index = i % 86, pair group = floor(i / 86); used as a candidate for ProDOS-order images */
+function apple62Std(r){
+  const out=new Uint8Array(256);
+  for(let i=0;i<256;i++){const j=i%86,g=Math.floor(i/86),a=r[j];const lo=(((a>>(2*g))&1)<<1)|((a>>(2*g+1))&1);out[i]=((r[86+i]<<2)|lo)&255}
+  return out;
 }
 function apple62(r,rev){
   const out=new Uint8Array(256);
@@ -6169,7 +6179,7 @@ function parseWOZ(b){
   const meta=metaP!==null?appleMeta(b,metaP,metaSz):{};
   const mt=appleMetaText(meta);
   const ver=v2?(infoVer>=3?'2.1':'2.0'):'1';
-  return {label:'WOZ '+ver,tracks,
+  return {label:'WOZ '+ver,is525:!is35,tracks,
     detail:(is35?'3.5-inch · '+sides+' side'+(sides===1?'':'s'):'5.25-inch')+' · '+tracks.length+' tracks'+(nFlux?' ('+nFlux+' stored as flux)':'')+(creator?' · '+creator:'')+(mt?' · '+mt:''),
     allow:is35?['mac']:['apple']};
 }
@@ -6189,11 +6199,60 @@ function a2rSlices(b,cap){
     for(let i=s0;i<e0;i++)f[i-s0]=t[i]*cap.res;
     out.push(f);
   }
+  /* intervals after the last revolution boundary: a sector that straddles the cut continues into them */
+  let tb=bounds[nSl]??n;const tl=new Float64Array(Math.max(0,n-tb));for(let i=tb;i<n;i++)tl[i-tb]=t[i]*cap.res;out.tail=tl;
   a2rCache={key:cap,val:out};
   return out;
 }
+/* A2R 1.x: 8-byte signature, then a DATA chunk and an INFO chunk. Unlike 2.x/3.x, every size and every capture field is big-endian.
+   DATA holds 2.x-style captures (location, type, length, loop point, flux bytes), ended by 0xFF. Locations are quarter tracks (5.25"). INFO is tab-separated text. */
+function parseA2R1(b){
+  const be32=(p)=>((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0;
+  const id4=(p)=>String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]);
+  let dataAt=-1;
+  for(let p=8;p+8<=Math.min(b.length,64);p++){if(id4(p)==='DATA'){dataAt=p;break}}
+  if(dataAt<0)throw Error('A2R 1 file has no DATA chunk.');
+  const dataStart=dataAt+8,dataEnd=Math.min(b.length,dataStart+be32(dataAt+4));
+  let meta=null;
+  if(dataEnd+8<=b.length&&id4(dataEnd)==='INFO')meta={d:dataEnd+8,sz:Math.min(be32(dataEnd+4),b.length-dataEnd-8)};
+  const caps=[];
+  for(let p=dataStart;p+10<=dataEnd;){
+    if(b[p]===0xFF)break;
+    const loc=b[p],type=b[p+1],size=be32(p+2),loop=be32(p+6),off=p+10;
+    if((type!==1&&type!==2&&type!==3)||off+size>dataEnd)break;
+    caps.push({type,loc,off,size,res:125,T:loop});
+    p=off+size;
+  }
+  if(!caps.length)throw Error('A2R 1 file holds no raw flux captures.');
+  const byLoc=new Map();
+  for(const c of caps){if(!byLoc.has(c.loc))byLoc.set(c.loc,[]);byLoc.get(c.loc).push(c)}
+  const tracks=[];let maxRev=0;
+  for(const [loc,list] of [...byLoc.entries()].sort((x,y)=>x[0]-y[0])){
+    if(loc%4)continue; /* 5.25-inch quarter-track steps: whole tracks only, as the 2.x path does for drive 1 */
+    const cyl=loc/4,head=0;
+    const xt=list.filter(c=>c.type===3),timing=xt.length?xt:list.filter(c=>c.type===1);
+    if(!timing.length){
+      const bit=list.find(c=>c.type===2);
+      if(bit&&bit.size>0)tracks.push({cyl,head,src:'bits',revCount:1,get(){return bitsFromBytes(b,bit.off,bit.size,true)}});
+      continue;
+    }
+    const revs=[];
+    for(const c of timing){
+      let tot=0;{const t=appleTicks(b,c.off,c.size);for(let i=0;i<t.length;i++)tot+=t[i]}
+      const n=c.T>0?(tot<c.T*0.9?1:Math.max(1,Math.floor(tot/c.T+0.03))):1;
+      for(let k=0;k<n&&revs.length<6;k++)revs.push({cap:c,k});
+    }
+    if(revs.length>maxRev)maxRev=revs.length;
+    tracks.push({cyl,head,src:'flux',indexed:true,fakeIdx:false,revCount:revs.length,clv:false,get(r){const e=revs[r%revs.length];const sl=a2rSlices(b,e.cap);return sl[Math.min(e.k,sl.length-1)]},tailOf(r){const e=revs[r%revs.length];const sl=a2rSlices(b,e.cap);return e.k===sl.length-1?sl.tail:null}});
+  }
+  const m=meta?appleMeta(b,meta.d,meta.sz):{};const mt=appleMetaText(m);
+  return {label:'A2R 1',is525:true,tracks,
+    detail:'5.25-inch (quarter-track steps) · '+tracks.length+' track(s) · up to '+maxRev+' revolution(s) per track'+(mt?' · '+mt:''),
+    allow:['apple']};
+}
 function parseA2R(b){
   const sig=String.fromCharCode.apply(null,b.subarray(0,4));
+  if(sig==='A2R1')return parseA2R1(b);
   if(sig!=='A2R2'&&sig!=='A2R3')return null;
   const v3=sig==='A2R3';
   let p=8,info=null,meta=null;const chunks=[];
@@ -6252,11 +6311,11 @@ function parseA2R(b){
       for(let k=0;k<n&&revs.length<6;k++)revs.push({cap:c,k});
     }
     if(revs.length>maxRev)maxRev=revs.length;
-    tracks.push({cyl,head,src:'flux',indexed:true,fakeIdx:false,revCount:revs.length,clv:drive===2,get(r){const e=revs[r%revs.length];const sl=a2rSlices(b,e.cap);return sl[Math.min(e.k,sl.length-1)]}});
+    tracks.push({cyl,head,src:'flux',indexed:true,fakeIdx:false,revCount:revs.length,clv:drive===2,get(r){const e=revs[r%revs.length];const sl=a2rSlices(b,e.cap);return sl[Math.min(e.k,sl.length-1)]},tailOf(r){const e=revs[r%revs.length];const sl=a2rSlices(b,e.cap);return e.k===sl.length-1?sl.tail:null}});
   }
   const m=meta?appleMeta(b,meta.d,meta.sz):{};const mt=appleMetaText(m);
   const dName={1:'5.25-inch (quarter-track steps)',2:'3.5-inch Apple CLV',3:'5.25-inch 80-track',4:'5.25-inch 40-track',5:'3.5-inch',6:'8-inch',7:'3-inch 80-track',8:'3-inch 40-track'}[drive]||'drive type '+drive;
-  return {label:'A2R '+(v3?'3':'2'),tracks,
+  return {label:'A2R '+(v3?'3':'2'),is525:drive===1,tracks,
     detail:dName+' · '+tracks.length+' track(s) · up to '+maxRev+' revolution(s) per track'+(creator?' · '+creator:'')+(mt?' · '+mt:''),
     allow:drive===1?['apple']:drive===2?['mac']:['ibm','amiga','apple','c64','mac']};
 }
@@ -6270,7 +6329,7 @@ function parseNIB(b,name){
   if(!slice)return null;
   const nT=n/slice,tracks=[];
   for(let t=0;t<nT;t++)tracks.push({cyl:t,head:0,src:'bits',nib:true,revCount:1,get(){return bitsFromBytes(b,t*slice,slice,true)}});
-  return {label:'NIB',tracks,detail:nT+' tracks of '+slice+' nibbles',allow:['apple']};
+  return {label:'NIB',is525:true,tracks,detail:nT+' tracks of '+slice+' nibbles',allow:['apple']};
 }
 function parseG64(b){
   if(b.length<12||String.fromCharCode.apply(null,b.subarray(0,8))!=='GCR-1541')return null;
@@ -6384,6 +6443,8 @@ function runKind(kind,track,rev,cell,opt){
   const res=kind==='ibm'?decodeIBM(bits):kind==='amiga'?decodeAmiga(bits):kind==='apple'?decodeApple(bits):kind==='mac'?decodeMac(bits):decodeC64(bits);
   /* keep the flux timing of this pass with its decoded sectors, so sector positions can be drawn in time rather than in recovered bit cells */
   if(res&&bits.bi){res.bi=bits.bi;res.ti=bits.ti;res.revTime=bits.revTime}
+  /* Apple II: how many other copies of each sector failed in this revolution (own and wrap-around copies). A checksum pass that others contradict is not trusted by the RWTS18 image. */
+  if(kind==='apple'&&Array.isArray(res)){const bad=new Map();for(const s of res)if(s.trk!==undefined&&!s.unsupported13&&!s.ok){const k=s.trk+'.'+s.sec;bad.set(k,(bad.get(k)||0)+1)}for(const s of res)if(s.trk!==undefined)s.failedCopies=bad.get(s.trk+'.'+s.sec)||0}
   return (res&&track.src==='flux'&&Array.isArray(res))?ownRevolutionOnly(res,bits):res;
 }
 function candidatesFor(src){
@@ -6475,7 +6536,7 @@ function analyzeTrack(kind,t,all,want,anoms){
       else if(revsSeen>=2)push('weak',lab+': data changes between revolutions and never verifies (weak/fuzzy bits)');
       else push('crc-error',lab+': data checksum error (only one revolution available)');
     }else{
-      if(revsSeen>1&&revsOk<revsSeen)inter.push({lab,revsOk,revsSeen});
+      if(revsSeen>1&&revsOk<revsSeen){inter.push({lab,revsOk,revsSeen});if(kind==='apple')(t.interSecs||(t.interSecs=new Set())).add(s0.sec)}
       if(!g.dup&&okc.some(x=>!dataEq(payload(x),payload(okc[0]))))push('weak',lab+': checksum-valid data differs between revolutions (variable data)');
     }
     if(c.some(x=>x.deleted))push('deleted',lab+': deleted-data address mark');
@@ -6543,11 +6604,13 @@ function readBadgeOf(layout,geo){
   const badge=red?'red':blue?'blue':orange?'orange':yellow?'yellow':'green';
   return {badge,n,red,blue,orange,yellow};
 }
+/* Apple II: a copy whose 256 bytes hold only one or two values in either orientation is format filler; its checksum can pass by chance, so it is not evidence that the sector is read. */
+function appleFillerCopy(s){if(!s||!s.raw6||s.noData||s.invalid)return false;return Math.max(new Set(apple62(s.raw6,false)).size,new Set(apple62(s.raw6,true)).size)<16}
 function decodeAll(src,best){
   const map=new Map(),kind=best.kind,anoms=[],layout=[];
   let lastCell=best.cell;
   for(const t of src.tracks){
-    const want=expectedCount(kind,best,t);
+    let want=expectedCount(kind,best,t);
     const tryCells=kind==='c64'&&t.src==='flux'?[lastCell,3250,3500,3750,4000].filter((v,i,a)=>a.indexOf(v)===i):[best.cell];
     let bestSecs=null,bestScore=-1,bestCell=lastCell;
     for(const cell of tryCells){
@@ -6556,15 +6619,18 @@ function decodeAll(src,best){
       if(Math.floor(sc/1000)>=Math.min(want,15))break;
     }
     if(kind==='c64')lastCell=bestCell;
+    if(kind==='apple'&&t.cyl>0&&bestSecs&&bestSecs.some(s=>s.fmt==='rwts18'))want=6;
     const all=[bestSecs];
     // Keep reading further revolutions until every sector seen has a verified copy and the expected count is met.
-    const tally=()=>{const okK=new Set(),seenK=new Set();for(const arr of all)for(const s of arr){if(s.unsupported13)continue;const k=keyOf(kind,t,s);seenK.add(k);if(s.ok)okK.add(k)}return [okK.size,seenK.size]};
+    const tally=()=>{const okK=new Set(),seenK=new Set();for(const arr of all)for(const s of arr){if(s.unsupported13)continue;const k=keyOf(kind,t,s);seenK.add(k);if(s.ok&&!(kind==='apple'&&appleFillerCopy(s)))okK.add(k)}return [okK.size,seenK.size]};
     const wantT=kind==='c64'?C64_SPT(t.cyl+1):want;
     for(let r=1;r<t.revCount;r++){
       const [okN,seenN]=tally();
       if(okN>=wantT&&okN>=seenN)break;
       all.push(runKind(kind,t,r,bestCell,best.opt));
     }
+    /* Apple II track 0: failing copies that start after the revolution's own flux (kept only as tails). A sector with no good copy can still be shown as a data checksum error. */
+    if(kind==='apple')for(const arr of all)if(arr&&arr.tails)for(const s of arr.tails)if(s.trk===0&&s.hOk&&!s.ok&&!s.noData&&!s.unsupported13)(map.crcTails=map.crcTails||[]).push(s);
     adoptTailCopies(kind,t,all); // Still incomplete: retry with other clock-recovery strategies. Their sectors can only *add* verified copies.
     if(t.src==='flux'){
       const okCount=()=>{const k=new Set();for(const arr of all)for(const s of arr)if(s.ok&&!s.unsupported13)k.add(keyOf(kind,t,s));return k.size};
@@ -6757,7 +6823,7 @@ function trackLayoutGen(kind,t,all,want){
   const F=(v,c)=>Math.round(v/c*100000)/100000,out=[];
   let f=v=>F(v,cells);
   /* Mac / C64: a sector whose header or data failed in the first revolution but read in another revolution / clock-recovery pass is shown where that read found it */
-  if(kind==='mac'||kind==='c64'||kind==='amiga'){ /* Amiga too: a sector missing from the first revolution is drawn where another revolution read it */
+  if(kind==='mac'||kind==='c64'||kind==='amiga'||kind==='apple'){ /* Apple II too: a sector whose copy failed its checksum in the first revolution but verified in another is drawn with the verified copy the image uses. Amiga too: a sector missing from the first revolution is drawn where another revolution read it */
     const have=new Map();for(const e of ents)have.set(e.k,e);
     for(const arr of all){
       if(!arr.layout||!arr.revCells)continue;
@@ -6773,6 +6839,8 @@ function trackLayoutGen(kind,t,all,want){
         const sc=cells/arr.revCells,sh=wrapped?arr.revCells:0,e3=Object.assign({},e2,{dOk:ok2});
         for(const kk of ['at','idEnd','dAt','dEnd','gs'])if(e3[kk]!==undefined)e3[kk]=(e3[kk]-sh)*sc;
         e3.borrowed=true;
+        /* Apple II: the badge reads _borrowed (yellow = recovered on some revolutions only). Set it here too, so these sectors are not shown as clean */
+        if(kind==='apple')e3._borrowed=true;
         if(cur){const i=ents.indexOf(cur);if(i>=0)ents.splice(i,1)}
         ents.push(e3);have.set(e3.k,e3);
       }
@@ -6805,6 +6873,7 @@ function trackLayoutGen(kind,t,all,want){
   }
   for(const e of ents){
     let weak=false,viaAlt=false;
+    if(kind==='apple'&&t.interSecs&&t.interSecs.has(e.sn))e._borrowed=true; /* intermittent: verified on some revolutions only (yellow) */
     /* Amiga: this revolution's copy failed its checksum, but another revolution / clock-recovery pass read the same sector with valid header and data checksums: the data is good (the image uses that copy) */
     if(kind==='amiga'&&e.sec&&!e.dOk&&e.idOk){for(const q of others){if(q!==e.sec&&q.ok&&keyOf(kind,t,q)===e.k){viaAlt=true;break}}}
     if(e.sec&&!e.dOk&&!viaAlt){for(const q of others){if(q!==e.sec&&!q.noData&&!q.invalid&&keyOf(kind,t,q)===e.k&&!dataEq(payload(q),payload(e.sec))){weak=true;break}}}
@@ -7029,22 +7098,47 @@ function assembleFixed(kind,map){
     return rm;
   }
   if(kind==='apple'){
+    const allS=[...map.values()].map(x=>x.s);
+    if(allS.filter(s=>s.fmt==='rwts18'&&s.ok&&s.trk>=1&&s.trk<=34).length>=6)return assembleRw18(allS,map.crcTails||[]);
     total=35*16;size=256;name='disk.dsk';
-    const raw=[...map.values()].map(x=>x.s);
+    const raw=allS.filter(s=>s.fmt!=='rwts18');
     // choose the auxiliary-nibble order using the boot sector / DOS 3.3 VTOC as a check
     const score=rev=>{let sc=0;const s0=raw.find(s=>s.trk===0&&s.sec===0),v=raw.find(s=>s.trk===17&&s.sec===0);
       if(s0&&apple62(s0.raw6,rev)[0]===1)sc++;
       if(v){const d=apple62(v.raw6,rev);if(d[1]===17&&d[3]>=1&&d[3]<=4&&(d[0x34]===35||d[0x34]===40)&&d[0x35]===16)sc+=2}
       return sc};
-    const rev=score(true)>=score(false);
-    const img=new Uint8Array(total*size),filled=new Uint8Array(total);
-    for(const s of raw){
-      if(s.trk>=35)continue;
-      const lg=DOS_L2P.indexOf(s.sec),l=s.trk*16+lg;
-      img.set(apple62(s.raw6,rev),l*size);filled[l]=s.ok?1:2;
-    }
-    const rp=fin(img,filled,total,size,name,'35 tracks × 16 sectors × 256 B (DOS sector order)'+(raw.some(s=>s.trk>=35)?' · tracks above 35 not included':''),l=>'T'+Math.floor(l/16)+' L'+(l%16),rev?'':' · auxiliary-nibble order: forward');
-    rp.lbaOf=(tn,sn)=>tn>=0&&tn<35&&sn>=0&&sn<16?tn*16+DOS_L2P.indexOf(sn):-1;return rp;
+    /* ProDOS volume check: volume header, and every directory and index pointer inside the image (0 = sparse, allowed) */
+    const prodosBadPtrs=im=>{const nb=Math.floor(im.length/512);let bad=0;const seen=new Set(),stack=[2];const rd=b=>im.subarray(b*512,b*512+512);const p16=(d,o)=>d[o]|(d[o+1]<<8);
+      while(stack.length){const b=stack.pop();if(b<2||b>=nb||seen.has(b))continue;seen.add(b);const d=rd(b);
+        for(let i=0;i<13;i++){const o=4+i*0x27,st=d[o]>>4;if(!st)continue;const key=p16(d,o+0x11);
+          if(st===0xd){stack.push(key);continue}
+          if(st===1){if(key>=nb)bad++;continue}
+          if(st!==2&&st!==3)continue;
+          let idx=[];
+          if(st===2)idx=[key];
+          else{if(key>=nb){bad++;continue}const m=rd(key);for(let k=0;k<256;k++){const ib=m[k]|(m[256+k]<<8);if(!ib)continue;idx.push(ib)}}
+          for(const ib of idx){if(ib>=nb){bad++;continue}const x=rd(ib);for(let k=0;k<256;k++){const q=x[k]|(x[256+k]<<8);if(q>=nb)bad++}}}
+        const nxt=p16(d,2);if(nxt)stack.push(nxt)}
+      return bad};
+    const rev0=score(true)>=score(false);
+    const place=(po,dec)=>{const img=new Uint8Array(total*size),filled=new Uint8Array(total);
+      for(const s of raw){
+        if(s.trk>=35)continue;
+        const lg=DOS_L2P.indexOf(s.sec),l=s.trk*16+(po?PRODOS_ORDER.indexOf(lg):lg);
+        img.set(dec(s.raw6),l*size);filled[l]=s.ok?1:2;
+      }
+      return {img,filled};};
+    const isDosVtoc=img=>{const v=img.subarray(17*16*256,17*16*256+256);return v[1]===17&&v[2]>=1&&v[2]<=15&&v[3]>=1&&v[3]<=4&&v[0x34]===35&&v[0x35]===16};
+    const isProdosVol=img=>{const b=img.subarray(1024,1536),ln=b[4]&15;return b[0]===0&&b[1]===0&&b[2]===3&&b[3]===0&&(b[4]>>4)===0xF&&ln>=1&&ln<=15};
+    /* candidates: DOS or ProDOS sector order, each with both auxiliary-nibble orders. A DOS VTOC wins; otherwise the ProDOS volume with the fewest bad pointers; the score-based choice is the fallback */
+    const decs=[{k:'a',rv:rev0,f:r=>apple62(r,rev0)},{k:'b',rv:!rev0,f:r=>apple62(r,!rev0)},{k:'s',rv:true,f:r=>apple62Std(r)}];
+    const cands=[];for(const po of [false,true])for(const d of decs){const L=place(po,d.f);cands.push({po,rv:d.rv,k:d.k,L,dos:isDosVtoc(L.img),pro:isProdosVol(L.img)})}
+    let pick=cands.find(c=>c.dos&&!c.po&&c.k==='a')||cands.find(c=>c.dos);
+    if(!pick){const pc=cands.map((c,i)=>({c,i})).filter(x=>x.c.pro).map(x=>({c:x.c,bad:prodosBadPtrs(x.c.L.img),i:x.i})).sort((a,b)=>a.bad-b.bad||a.i-b.i);if(pc.length)pick=pc[0].c}
+    if(!pick)pick=cands.find(c=>!c.po&&c.k==='a');
+    const {po:usePro,rv:rev,L:{img,filled}}=pick;
+    const rp=fin(img,filled,total,size,name,(usePro?'35 tracks × 16 sectors × 256 B (ProDOS sector order)':'35 tracks × 16 sectors × 256 B (DOS sector order)')+(raw.some(s=>s.trk>=35)?' · tracks above 35 not included':''),l=>'T'+Math.floor(l/16)+' L'+(l%16),rev?'':' · auxiliary-nibble order: forward');
+    rp.lbaOf=(tn,sn)=>{if(!(tn>=0&&tn<35&&sn>=0&&sn<16))return -1;const lg=DOS_L2P.indexOf(sn);return tn*16+(usePro?PRODOS_ORDER.indexOf(lg):lg)};return rp;
   }
   // c64
   let maxT=35;for(const {s} of map.values())if(s.track>maxT&&s.track<=40)maxT=40;
@@ -7065,9 +7159,58 @@ function assembleFixed(kind,map){
   }
   return r64;
 }
-function fin(img,filled,total,size,name,geom,lbl,extra){
+/* RWTS18 sector (nonstandard 5.25-inch Apple II tracks): address field D5 9D trk sec chk AA, data prolog A9 within 4 nibbles, then 1024 translated 6-bit values and one checksum nibble.
+   The 1024 values make three 256-byte pages (768 bytes); the checksum is the XOR of all 1024 values. */
+function rw18Sector(nb,i,n,NA){
+  if(i+6>n)return null;
+  const t=A62INV[nb[i+2]],s=A62INV[nb[i+3]],c=A62INV[nb[i+4]];
+  if(t<0||s<0||c<0||(t^s)!==c||nb[i+5]!==0xaa||s>5)return null;
+  const so={trk:t,sec:s,fmt:'rwts18',hOk:true,ok:false,dOk:false,data:new Uint8Array(768)};
+  let d=-1;for(let k=0;k<4&&i+6+k<n;k++){if(nb[i+6+k]===0xa9){d=i+7+k;break}}
+  if(d<0||d+1025>n){so.noData=true;return {so,lay:{hasData:false},end:i+6}}
+  const tv=new Uint8Array(1024);let x=0;
+  for(let k=0;k<1024;k++){const v=A62INV[nb[d+k]];if(v<0){so.invalid=true;break}tv[k]=v;x^=v}
+  const lay={hasData:true,dAt:NA(i+6),dEnd:NA(d+1024)+8,dOk:false,sec:so};
+  if(so.invalid)return {so,lay,end:d+1025};
+  for(let y=0;y<256;y++){const t1=tv[4*y],t2=tv[4*y+1],t3=tv[4*y+2],t4=tv[4*y+3];so.data[y]=((t1&0x30)<<2)|t2;so.data[256+y]=((t1&0x0c)<<4)|t3;so.data[512+y]=((t1&0x03)<<6)|t4}
+  so.ok=so.dOk=A62INV[nb[d+1024]]===x;lay.dOk=so.ok;
+  return {so,lay,end:d+1025};
+}
+/* Apple II RWTS18 image, track-linear: 35 tracks x 18 slots of 256 B. An RWTS18 sector (768 B) fills three consecutive slots (its pages).
+   Track 0 keeps its standard 6-and-2 sectors in slots 0-15 (physical order); slots 16-17 of track 0 are outside the format and are left out of the counts. */
+function assembleRw18(all,crcTails=[]){
+  const total=35*18,size=256,img=new Uint8Array(total*size),filled=new Uint8Array(total),skip=new Uint8Array(total);
+  skip[16]=1;skip[17]=1;
+  const std=all.filter(s=>s.fmt!=='rwts18'),rw=all.filter(s=>s.fmt==='rwts18');
+  const sc=r=>{const s0=std.find(s=>s.trk===0&&s.sec===0&&s.raw6&&!s.noData);return s0&&apple62(s0.raw6,r)[0]===1?1:0};
+  const rev=sc(true)>=sc(false);
+  const state=new Map();
+  for(const s of std){if(s.trk!==0||s.sec>15||!s.raw6||s.noData)continue;const l=s.sec;
+    const page=apple62(s.raw6,rev);
+    /* format filler, not data: a sector whose 256 bytes hold only one or two values (the boot skips it). Its checksum can pass by chance, so it is left unread. */
+    if(s.ok&&new Set(page).size<16)continue;
+    img.set(page,l*size);filled[l]=s.ok?1:2;state.set('0.'+s.sec,s.ok?1:2)}
+  for(const s of rw){if(s.trk<1||s.trk>34||s.sec>5||s.noData)continue;const b=s.trk*18+3*s.sec;img.set(s.data,b*size);for(let k=0;k<3;k++)filled[b+k]=s.ok?1:2;state.set(s.trk+'.'+s.sec,s.ok?1:2)}
+  /* Track 0 sector with no good copy but a failing copy read after the revolution's own flux (HxC: data CRC error): keep that copy as a bad sector instead of calling it missing. */
+  const crcKeys=new Set();
+  for(let l=0;l<16;l++){if(state.has('0.'+l))continue;const c=crcTails.find(s=>s.trk===0&&s.sec===l&&s.raw6);if(!c)continue;img.set(apple62(c.raw6,rev),l*size);filled[l]=2;state.set('0.'+l,2);crcKeys.add('0.'+l)}
+  const geom='35 tracks × 18 slots × 256 B (track-linear) · RWTS18 tracks 1–34: 6 sectors × 768 B each · track 0: 16 standard sectors × 256 B';
+  const fo=fin(img,filled,total,size,'disk.dsk',geom,l=>'T'+Math.floor(l/18)+' slot '+(l%18),undefined,skip);
+  let good=0,bad=0,missing=0;const badList=[],missList=[];let expected=0;
+  fo.missingKeys=new Set();
+  fo.crcKeys=crcKeys;
+  const check=(t,s)=>{expected++;const st=state.get(t+'.'+s);if(st===1)good++;else if(st===2){bad++;if(badList.length<12)badList.push('T'+t+' S'+s)}else{missing++;fo.missingKeys.add(t+'.'+s);if(missList.length<12)missList.push('T'+t+' S'+s)}};
+  for(let s=0;s<16;s++)check(0,s);
+  for(let t=1;t<=34;t++)for(let s=0;s<6;s++)check(t,s);
+  fo.stats={good,bad,missing,total:expected,badList,missList};
+  fo.rw18=true;
+  fo.lbaOf=(tn,sn)=>tn===0?(sn>=0&&sn<16?sn:-1):(tn>=1&&tn<=34&&sn>=0&&sn<6?tn*18+3*sn:-1);
+  return fo;
+}
+function fin(img,filled,total,size,name,geom,lbl,extra,skip){
   let good=0,bad=0,missing=0;const badList=[],badLbas=[],missList=[];
   for(let l=0;l<total;l++){
+    if(skip&&skip[l])continue;
     if(filled[l]===1)good++;
     else if(filled[l]===2){bad++;badLbas.push(l);if(badList.length<12)badList.push(lbl(l))}
     else{missing++;badLbas.push(l);if(missList.length<12)missList.push(lbl(l));img.set(badSector(size),l*size)}
@@ -7987,7 +8130,7 @@ function detect(b,name){
   if(b.length>=4&&b[0]===0x53&&b[1]===0x43&&b[2]===0x50)return 'SCP';
   if(b.length>=4&&b[0]===0x43&&b[1]===0x41&&b[2]===0x50&&b[3]===0x53)return 'IPF';
   if(b.length>=8){const s=String.fromCharCode.apply(null,b.subarray(0,8));if(s==='HXCPICFE'||s==='HXCHFEV3')return 'HFE';if(s==='GCR-1541')return 'G64'}if(b.length>=7){const s7=String.fromCharCode.apply(null,b.subarray(0,7));if(s7==='HXCMFM\0')return 'HXCMFM'}
-  if(b.length>=4){const s=String.fromCharCode.apply(null,b.subarray(0,4));if(s==='WOZ1'||s==='WOZ2')return 'WOZ';if(s==='A2R2'||s==='A2R3')return 'A2R';if(s==='IMD ')return 'IMD'}
+  if(b.length>=4){const s=String.fromCharCode.apply(null,b.subarray(0,4));if(s==='WOZ1'||s==='WOZ2')return 'WOZ';if(s==='A2R1'||s==='A2R2'||s==='A2R3')return 'A2R';if(s==='IMD ')return 'IMD'}
   if(dmkHeaderOk(b,name))return 'DMK';
   if(td0HeaderOk(b)||(ext(name)==='td0'&&b.length>=12&&(b[0]===0x54||b[0]===0x74)&&(b[1]===0x44||b[1]===0x64)))return 'TD0';
   if(ext(name)==='nib'){
@@ -8077,7 +8220,99 @@ function blankResult(src,u,kind){
     ['—','Unformatted disk','All '+u.tracks+' tracks hold only unrecorded noise ('+(u.sparse?u.sparse+' nearly empty, ':'')+'best interval lock '+Math.round(u.worst*100)+'% against 70% or more on formatted tracks), so this disk was most likely never formatted or was erased. If data is expected, it may be a degraded disk or a format this tool cannot read.']
   ]};
 }
+/* ---------- WOZ 2.0 writer: one bit stream per 5.25-inch track (Applesauce / emulator format) ---------- */
+const WOZ_CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const WOZ_TRACK_BYTES=6656;   /* largest 5.25-inch track: 13 blocks of 512 bytes */
+function wozCrc32(d,from){let c=0xFFFFFFFF;for(let i=from;i<d.length;i++)c=WOZ_CRC_T[(c^d[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+/* A WOZ track is a closed ring: its last cell is followed by its first. The revolution's own length (from the capture's loop point) is
+   a few cells off the true ring, which breaks the sector that crosses the seam. The next revolution (already in bits, after N) starts at the
+   same disk position as this one, so the ring length is the offset d where bits[N+d+k] matches bits[k]. */
+function wozCloseRing(bits,N){
+  const K=3000,R=200;
+  let best=0,bm=-1;
+  for(let d=-R;d<=R;d++){
+    const e=N+d;if(e<=0||e+K>bits.length)continue;
+    let m=0;for(let k=0;k<K;k++)if(bits[e+k]===bits[k])m++;
+    if(m>bm){bm=m;best=d}
+  }
+  return bm>=0.85*K?N+best:N;
+}
+/* Revolution to store for a flux track: the one whose decode gives the most sectors (a WOZ track holds one revolution). */
+function wozPickRev(track,dec){
+  const n=Math.min(track.revCount||1,6);
+  if(!dec||!dec.kind||n<2)return 0;
+  let best=0,bs=-Infinity;
+  for(let r=0;r<n;r++){
+    let sc;try{const secs=runKind(dec.kind,track,r,dec.cell||4000,dec.opt||null);sc=scoreDecode(dec.kind,secs)*1000+looseScore(dec.kind,secs)}catch(_){sc=-Infinity}
+    if(sc>bs){bs=sc;best=r}
+  }
+  return best;
+}
+/* Bit cells of one revolution (1 = flux transition). Bit tracks (NIB, WOZ, A2R bit captures) are taken as stored. Flux tracks use the
+   decoder's own bit extraction (same cell size and PLL mode) for the chosen revolution, cut at the revolution's own cell count. */
+function wozTrackCells(track,dec){
+  if(track.src==='bits'){
+    const r0=track.get(0);
+    if(!r0||!r0.length)throw Error('no data for this track');
+    return {bits:Uint8Array.from(r0),flux:false};
+  }
+  const rev=wozPickRev(track,dec);
+  const bits=bitsOf(track,rev,(dec&&dec.cell)||4000,(dec&&dec.kind)||'apple',(dec&&dec.opt)||null);
+  const N=bits.revCells>0&&bits.revCells<=bits.length?bits.revCells:bits.length;
+  if(!N)throw Error('revolution has no flux');
+  return {bits:bits.subarray(0,wozCloseRing(bits,N)),flux:true};
+}
+/* Build a WOZ 2.0 file (5.25-inch, one side). tracks = decoded source tracks {cyl,head,src,get}. Only head 0 on cylinders 0-39 is written. */
+function buildWOZ2(tracks,creator,dec){
+  const list=[],notes=[];let nFlux=0,nBits=0,nTrunc=0;
+  for(const t of tracks){
+    if(t.head!==0)continue;
+    if(!(t.cyl>=0&&t.cyl<40)){notes.push('track '+t.cyl+' is outside cylinders 0–39 and was skipped');continue}
+    if(list.some(e=>e.cyl===t.cyl))continue;
+    let w;try{w=wozTrackCells(t,dec)}catch(e){notes.push('track '+t.cyl+' skipped: '+e.message);continue}
+    let nb=w.bits.length;
+    if(!nb){notes.push('track '+t.cyl+' has no bit cells and was skipped');continue}
+    if(nb>WOZ_TRACK_BYTES*8){nb=WOZ_TRACK_BYTES*8;nTrunc++}
+    const bytes=new Uint8Array(Math.ceil(nb/8));
+    for(let i=0;i<nb;i++)if(w.bits[i])bytes[i>>3]|=0x80>>(i&7);   /* bits are stored most significant first */
+    list.push({cyl:t.cyl,bytes,nb});
+    if(w.flux)nFlux++;else nBits++;
+  }
+  if(!list.length)throw Error('no 5.25-inch track data to write');
+  list.sort((a,b)=>a.cyl-b.cyl);
+  let blk=3;   /* track data starts at block 3 (byte 1536), just after the 8-byte header, INFO, TMAP and the 1280-byte TRKS table */
+  for(const e of list){e.start=blk;e.blocks=Math.ceil(e.bytes.length/512);blk+=e.blocks}
+  const out=new Uint8Array(blk*512),dv=new DataView(out.buffer);
+  out.set([0x57,0x4F,0x5A,0x32,0xFF,0x0A,0x0D,0x0A],0);
+  const chunk=(id,at,size)=>{for(let i=0;i<4;i++)out[at+i]=id.charCodeAt(i);dv.setUint32(at+4,size,true);return at+8};
+  /* INFO, version 2 (60 bytes) */
+  const iD=chunk('INFO',12,60);
+  out[iD]=2;out[iD+1]=1;out[iD+2]=0;out[iD+3]=0;out[iD+4]=0;
+  const cr=String(creator||'FloppoScope').replace(/[^\x20-\x7e]/g,'').slice(0,32).padEnd(32,' ');
+  for(let i=0;i<32;i++)out[iD+5+i]=cr.charCodeAt(i);
+  out[iD+37]=1;out[iD+38]=0;out[iD+39]=32;   /* 1 side; boot sector format unknown; optimal bit timing 32 x 125 ns = 4 us */
+  dv.setUint16(iD+40,0,true);dv.setUint16(iD+42,0,true);dv.setUint16(iD+44,Math.max(...list.map(e=>e.blocks)),true);
+  /* TMAP: 160 quarter-track positions; each cylinder fills its four positions */
+  const tD=chunk('TMAP',80,160);
+  out.fill(0xFF,tD,tD+160);
+  /* TRKS: 8-byte entries {start block, block count, bit count}, then the track data in whole blocks */
+  const kD=chunk('TRKS',248,blk*512-256);
+  list.forEach((e,i)=>{
+    for(let k=0;k<4;k++)out[tD+e.cyl*4+k]=i;
+    const at=kD+i*8;dv.setUint16(at,e.start,true);dv.setUint16(at+2,e.blocks,true);dv.setUint32(at+4,e.nb,true);
+    out.set(e.bytes,e.start*512);
+  });
+  dv.setUint32(8,wozCrc32(out,12),true);
+  const parts=[];
+  if(nFlux)parts.push(nFlux+' track(s) from flux, one revolution each (the one that decodes best); WOZ 2.0 keeps bit cells only, so flux timing and copies from other revolutions are not kept');
+  if(nBits)parts.push(nBits+' track(s) copied as stored bit streams');
+  if(nTrunc)parts.push(nTrunc+' track(s) cut to 6,656 bytes');
+  notes.forEach(n=>parts.push(n));
+  return {data:out,tracks:list.length,note:'WOZ 2.0, '+list.length+' track(s) on cylinders '+list[0].cyl+'–'+list[list.length-1].cyl+(parts.length?'; '+parts.join('; '):'')};
+}
+let lastSrc=null,lastDec=null;   /* source of the last convert() (the tracks that were decoded, after any time reversal) and the decoder's cell and PLL choice */
 function convert(ab,name,extra){
+  lastSrc=null;lastDec=null;
   const b=new Uint8Array(ab),kind=detect(b,name);
   if(!kind)return null;
   let src=null;
@@ -8112,6 +8347,7 @@ function convert(ab,name,extra){
     const rs=reverseSrc(src),rb=rs?probe(rs):null;
     if(rb&&(!best||(!rb.loose&&best.loose)||(rb.loose===best.loose&&rb.score>best.score))){src=rs;best=rb}
   }
+  lastSrc=src;lastDec=best?{kind:best.kind,cell:best.cell,opt:best.opt}:null;
   if(!best){let u=null;try{u=unformattedFlux(src)}catch(_){}if(u)return blankResult(src,u,kind)}
   if(!best)return {error:src.label+' parsed ('+src.tracks.length+' track(s)) but no known sector format could be decoded — tried '+src.allow.map(k=>({ibm:'IBM MFM',amiga:'Amiga MFM',apple:'Apple II 16-sector GCR',mac:'Macintosh 3.5-inch GCR',c64:'C64 GCR'}[k])).join(', ')+(src.tracks[0].src==='flux'?' (in both normal and time-reversed flux direction)':'')+'. The disk may use a copy-protected, FM or 13-sector layout.',kind,report:[['—','Flux source',src.label+' · '+src.detail]]};
   const dec=decodeAll(src,best),map=dec.map,anoms=dec.anoms;
@@ -8128,7 +8364,7 @@ function convert(ab,name,extra){
       for(const x of (res.repacked||[]))anoms.push({cat:'size',track:'C'+x.cyl+' H'+x.head,msg:'this track holds '+x.n+' sectors of '+x.sz+' B (IDs '+x.ids+') while the rest of the disk uses '+res.size+' B sectors; its data is kept unchanged at the start of the track in the image instead of being replaced by BAD SECTOR markers'});
       if(res.padded)for(const [e,q] of res.padded)anoms.push({cat:'size',track:'C'+e.cyl+' H'+e.head,msg:'sector ID '+e.r+' holds only '+e.data.length+' B ('+(e.ok?'checksum valid':'checksum error')+') while the disk uses '+res.size+' B sectors; its '+e.data.length+' recorded bytes are kept in the image slot and the rest is filled with 0x'+q.fill.toString(16).toUpperCase().padStart(2,'0')+' instead of a BAD SECTOR marker'});
       for(const e of res.dropped.slice(0,20))anoms.push({cat:e.ok?'extra-sectors':'stray',track:'C'+e.cyl+' H'+e.head,msg:'sector ID '+e.r+' ('+e.data.length+' B, '+(e.ok?'checksum valid':'checksum error')+') lies outside the disk layout and was left out of the image'});
-    }else{res=assembleFixed(best.kind,map);if(dec.layout&&dec.layout.length&&res.lbaOf){for(const tl of dec.layout)for(const q of tl.sectors)q.lba=res.lbaOf(q.tn,q.sn);
+    }else{res=assembleFixed(best.kind,map);if(dec.layout&&dec.layout.length&&res.lbaOf){for(const tl of dec.layout)for(const q of tl.sectors){q.lba=res.lbaOf(q.tn,q.sn);if(best.kind==='apple'&&q.size===768)q.len=768;if(best.kind==='apple'&&res.missingKeys&&res.missingKeys.has(q.tn+'.'+q.sn)){q.hasData=false;q.dOk=false}if(best.kind==='apple'&&res.crcKeys&&res.crcKeys.has(q.tn+'.'+q.sn)){q.hasData=true;q.dOk=false}}
       /* Tell the map what the finished image actually holds, so it agrees with the analysis: a slot is 'missing' when it was filled with the BAD SECTOR marker (nothing was recovered),
          and an entry whose address field names another track is a stray copy that does not fill the slot it physically sits in. */
       if(best.kind==='c64'){
@@ -8148,13 +8384,13 @@ function convert(ab,name,extra){
   let synth=null;try{synth=syntheticFlux(src)}catch(_){}
   if(synth)for(const a of anoms)if(a.cat==='long-track'||a.cat==='short-track'){a.info=true;a.synth=true}
   const covered=new Set(src.tracks.map(t=>t.cyl+'.'+t.head)).size;
-  const report=summarize(src,best,res,covered,anoms);if(synth)report.push(syntheticRow(synth));
+  const report=summarize(src,best,res,covered,anoms);if(synth)report.push(syntheticRow(synth));if(res.rw18)report.push(['—','RWTS18 tracks','Tracks 1–34 use the RWTS18 layout: 6 sectors of 768 B per track, three 256 B pages each, checksum = XOR of the 1024 translated values. Track 0 keeps its standard 16-sector 6-and-2 layout. '+res.stats.good+' of '+res.stats.total+' sectors verified.']);
   if(src.label==='G64'){try{for(const r of g64DensityRows(src))report.push(r)}catch(_){}}
-  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:(res.hyper?'Atari ST Hyperformat image':'MFM sector image'),amiga:'ADF',apple:'DSK (DOS order)',mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,readBadge:readBadgeOf(dec.layout,best.kind==='ibm'?res.geo:null),tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0,hyper:!!res.hyper,s11Bad:res.s11Bad,s11Tracks:res.s11Tracks};
+  return {ab:res.img.buffer,geo:res.geo,fmt:best.kind,container:src.label+(src.reversed?' (reversed)':'')+' → '+({ibm:(res.hyper?'Atari ST Hyperformat image':'MFM sector image'),amiga:'ADF',apple:(res.rw18?'RWTS18 image (track-linear)':'DSK (DOS order)'),mac:'DSK (Macintosh 400K/800K)',c64:'D64'}[best.kind]),note:'',name:res.name,badLbas:res.badLbas,size:res.size,layout,report,kind,readBadge:readBadgeOf(dec.layout,best.kind==='ibm'?res.geo:null),tags:res.tags||null,tagTrust:res.tagTrust||null,macFmt:res.macFmt||0,hyper:!!res.hyper,s11Bad:res.s11Bad,s11Tracks:res.s11Tracks};
 }
 /* cheap structural parse for the file list (DMK / TD0 only) */
 function peek(b,name){const k=detect(b,name);if(k==='DMK')return parseDMK(b,name);if(k==='TD0')return parseTD0(b);return null}
-return {detect,convert,parseKFSet,peek,version:'1.1'};
+return {detect,convert,parseKFSet,peek,lastSource:()=>lastSrc,lastDecode:()=>lastDec,buildWOZ2,version:'1.1'};
 })();
 
 </script>
@@ -10529,7 +10765,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.10'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.11'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10707,7 +10943,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
   const LIB_SORTS={
     name:(a,b)=>libCollator.compare(a.name,b.name)||libCollator.compare(a.path,b.path),
     path:(a,b)=>libCollator.compare(a.rel,b.rel)||libCollator.compare(a.name,b.name),
-    ext:(a,b)=>libCollator.compare(a.ext,b.ext)||libCollator.compare(a.name,b.name),
+    ext:(a,b)=>libCollator.compare(a.ext,b.ext)||(libTypeVer(a)-libTypeVer(b))||libCollator.compare(a.name,b.name),
     encoding:(a,b)=>libCollator.compare(libEncoding(a),libEncoding(b))||libCollator.compare(a.name,b.name),
     filesystem:(a,b)=>libCollator.compare(libFilesystem(a),libFilesystem(b))||libCollator.compare(a.name,b.name),
     size:(a,b)=>a.size-b.size||libCollator.compare(a.name,b.name),
@@ -10715,6 +10951,8 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     status:(a,b)=>statusScore(a)-statusScore(b)||libCollator.compare(a.name,b.name),
     unmapped:(a,b)=>(libUnm(a)-libUnm(b))||libCollator.compare(a.name,b.name)
   };
+  /* format version of a WOZ / A2R image from its header (WOZ v2 -> 2), numeric so v10 sorts after v2; 0 when unknown */
+  function libTypeVer(it){const m=/ v(\d+)$/.exec(it.hdr||'');return m&&(it.ext==='woz'||it.ext==='a2r')?Number(m[1]):0}
   /* unmapped bytes for an analyzed FAT image, or null when not analyzed / not applicable (those always sort last) */
   function libUnm(it){const r=it.result,u=r&&!r.failed?r.usage:null;return u&&u.unmapped!==null&&u.unmapped!==undefined?u.unmapped:null}
   const libEncoding=it=>it.result&&!it.result.failed?String(it.result.encoding||''):'';
@@ -10800,7 +11038,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     if(ext==='scp'&&s(0,3)==='SCP'){const revs=b[5],n=Math.max(0,b[7]-b[6]+1),h=b[10];return revs+' rev · '+(h===0?(Math.floor(b[7]/2)-Math.floor(b[6]/2)+1)+' cylinders × 2 sides ('+n+' tracks total)':(()=>{let pop=0;if(b.length>=0x10+168*4)for(let i=b[6];i<=b[7]&&i<168;i++)if(b[0x10+i*4]|b[0x11+i*4]|b[0x12+i*4]|b[0x13+i*4])pop++;return (pop||n)})()+' tracks · '+(h===1?'side 0 only':'side 1 only'))}
     if(ext==='hfe'&&s(0,8)==='HxCPICFE'){const enc=['ISO MFM','Amiga MFM','ISO FM','Emu FM'][b[11]]||'other encoding',kb=b[12]|b[13]<<8,rpm=b[14]|b[15]<<8;return b[9]+' tracks · '+b[10]+' side'+(b[10]===1?'':'s')+' · '+enc+(kb?' · '+kb+' kbps':'')+(rpm?' · '+rpm+' rpm':'')}
     if(ext==='woz'&&/^WOZ[12]$/.test(s(0,4)))return 'WOZ v'+s(3,1);
-    if(ext==='a2r'&&/^A2R[23]$/.test(s(0,4)))return 'A2R v'+s(3,1);
+    if(ext==='a2r'&&/^A2R[123]$/.test(s(0,4)))return 'A2R v'+s(3,1);
     if(ext==='g64'&&s(0,8)==='GCR-1541')return b[9]+' half-tracks';
     return '';
   }
@@ -11897,6 +12135,15 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
         else if(dci)outs.push({fmt:'dc42',skipped:true,reason:'source is a Disk Copy 4.2 image without a tag block'});
         else outs.push({fmt:'dc42',skipped:true,reason:'no sector tags: needs a Macintosh/Lisa 400K or 800K GCR flux image (or a DC42 that already has tags)'});
       }
+      if(want.woz){
+        const ws=fluxInfo&&fluxInfo.wozSrc,wl=(ws&&ws.label)||'';
+        if(!ws||!ws.is525||!/^(A2R|NIB|WOZ)/.test(wl))outs.push({fmt:'woz',skipped:true,reason:'WOZ needs an Apple II 5.25-inch source: A2R (drive 1), NIB or WOZ'+(wl?' ('+wl+' is not supported)':'')});
+        else if(/^WOZ/.test(wl)&&srcExt==='woz'&&src1)outs.push({fmt:'woz',rel:'woz/'+base+'.woz',data:new Uint8Array(rb.ab),note:'copied unchanged (source is already a WOZ file)'});
+        else{
+          try{const W=FluxDisk.buildWOZ2(ws.tracks,'FloppoScope '+APP_VERSION,fluxInfo.wozDec);outs.push({fmt:'woz',rel:'woz/'+base+'.woz',data:W.data,note:W.note})}
+          catch(e){outs.push({fmt:'woz',skipped:true,reason:e.message})}
+        }
+      }
       if(want.vzd){
         const vi=retroInfo&&retroInfo.hint&&retroInfo.hint.vzInfo;
         if(!vi)outs.push({fmt:'vzd',skipped:true,reason:'not a VZ DOS disk'});
@@ -12149,7 +12396,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
   $('expCancel').onclick=()=>{if(exportRunning){exportCancel=true;$('expCancel').textContent='Stopping…';$('expCancel').disabled=true}else closeExport()};
   $('expStart').onclick=async()=>{
     if(exportRunning||!library)return;
-    const want={img:$('expImg').checked,imd:$('expImd').checked,hfe:$('expHfe').checked,dsk:$('expDsk').checked,dc42:$('expDc42').checked,vzd:$('expVzd').checked,vzdold:$('expVzdOld').checked,files:$('expFiles').checked,png:$('expPngBoth').checked||$('expPngEach').checked};
+    const want={img:$('expImg').checked,imd:$('expImd').checked,hfe:$('expHfe').checked,dsk:$('expDsk').checked,dc42:$('expDc42').checked,woz:$('expWoz').checked,vzd:$('expVzd').checked,vzdold:$('expVzdOld').checked,files:$('expFiles').checked,png:$('expPngBoth').checked||$('expPngEach').checked};
     const res=$('expResult');
     if(!Object.values(want).some(Boolean)){res.innerHTML='<div class="exp-msg bad">Choose at least one output format.</div>';return}
     const sc=$('expScSel').checked?'selected':$('expScShown').checked?'shown':'all',idxs=library.single?[0]:expIdx(sc);
@@ -12161,7 +12408,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
       catch(e){if(e&&e.name==='AbortError')return;notes.push('Writing to a folder is not available here ('+(e&&e.message||e)+'), so a ZIP was created instead.')}
     }
     exportRunning=true;exportCancel=false;
-    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expVzd','expVzdOld','expFiles','expPngBoth','expPngEach','expPngAligned','expPngSize','expOutZip','expOutDir','expKeep','expManifest','expHash','expBadMode'];
+    const ctl=['expStart','expClose','expScSel','expScShown','expScAll','expImg','expImd','expHfe','expDsk','expDc42','expWoz','expVzd','expVzdOld','expFiles','expPngBoth','expPngEach','expPngAligned','expPngSize','expOutZip','expOutDir','expKeep','expManifest','expHash','expBadMode'];
     ctl.forEach(id=>$(id).disabled=true);$('expCancel').disabled=false;$('expCancel').textContent='Stop';
     res.innerHTML='';$('expProg').classList.remove('hidden');renderLibrary();
     let out,err=null;
@@ -13589,7 +13836,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     {key:'sel',label:'',w:36},
     {key:'name',label:'Name',w:340,sort:'name'},
     {key:'rel',label:'Folder',w:150,sort:'path'},
-    {key:'ext',label:'Type',w:64,sort:'ext'},
+    {key:'ext',label:'Type',w:84,sort:'ext'},
     {key:'encoding',label:'Encoding',w:112,sort:'encoding'},
     {key:'filesystem',label:'Filesystem',w:150,sort:'filesystem'},
     {key:'details',label:'Details',w:290},
@@ -13670,7 +13917,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
           case 'sel':return '<td class="c-sel"><input type="checkbox" data-lib-sel="'+idx+'"'+(sel.has(idx)?' checked':'')+' aria-label="Select '+esc(it.name)+'"></td>';
           case 'name':return '<td class="c-name" title="'+esc((it.rel?it.rel+'/':'')+it.name)+'"><span class="lib-dot'+dotClass(it)+(it.result||!it.info?'':' seen')+'" aria-hidden="true"></span>'+esc(it.name)+'</td>';
           case 'rel':return '<td class="c-rel" title="'+esc(it.rel)+'">'+esc(it.rel)+'</td>';
-          case 'ext':return '<td><span class="badge">'+esc(it.kind==='kf'?'KF':it.ext.toUpperCase())+'</span></td>';
+          case 'ext':{const ver=it.kind!=='kf'&&(it.ext==='woz'||it.ext==='a2r')&&/^(WOZ|A2R) v\d+$/.test(it.hdr||'')?it.hdr:'';return '<td><span class="badge">'+esc(it.kind==='kf'?'KF':ver||it.ext.toUpperCase())+'</span></td>'};
           case 'encoding':{const v=libEncoding(it);const rb=v&&it.result&&!it.result.failed?it.result.readBadge:null;const cls=rb&&rb.badge!=='green'?' rb-'+rb.badge:'';const sym=cls?'<span class="rb-sym" aria-hidden="true">'+READ_BADGE_SYM[rb.badge]+'</span>':'';const tip=v?(rb?v+' \u00b7 '+READ_BADGE_TIP[rb.badge]:v):'Analyze the image to detect its track encoding';return '<td class="c-det'+cls+'" title="'+esc(tip)+'">'+(v?sym+esc(v):'')+'</td>'}
           case 'filesystem':{const v=libFilesystem(it);return '<td class="c-det" title="'+esc(v||'Analyze the image to detect its filesystem')+'">'+(v?esc(v):'')+'</td>'}
           case 'details':{const t=libDetails(it);return '<td class="c-det" title="'+esc(t)+'">'+esc(t)+'</td>'}
@@ -13966,7 +14213,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     if(ab.byteLength<512)throw Error('Image is smaller than one sector.');
     fluxInfo=null;
     {let f=null;try{f=FluxDisk.convert(ab,name,extra)}catch(err){throw Error('Flux decoding failed: '+err.message)}
-     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,readBadge:f.readBadge||null,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0,hint:f.hint||null,hyper:!!f.hyper,s11Bad:f.s11Bad,s11Tracks:f.s11Tracks};
+     if(f){if(f.error)throw Error(f.error);ab=f.ab;fluxInfo={blank:!!f.blank,readBadge:f.readBadge||null,layout:f.layout||null,geo:f.geo,fmt:f.fmt,report:f.report||[],container:f.container,bad:new Set(f.badLbas||[]),size:f.size||512,summary:(f.report||[]).filter(r=>r[1]==='Sector recovery').map(r=>r[2])[0]||'',tags:f.tags||null,tagTrust:f.tagTrust||null,macFmt:f.macFmt||0,hint:f.hint||null,hyper:!!f.hyper,s11Bad:f.s11Bad,s11Tracks:f.s11Tracks,wozSrc:FluxDisk.lastSource(),wozDec:FluxDisk.lastDecode()};
        const base=f.kind==='KF'?'KryoFlux disk':name.replace(/\.[^.\/]*$/,'');name=base+'.'+String(f.name||'disk.img').split('.').pop()}}
     currentName=name;retroInfo={container:'',hint:{},note:''};
     if(wrap){retroInfo.container=wrap.container;retroInfo.note=wrap.note}
@@ -14175,8 +14422,9 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     if (!bytes || !d || !d.bps) return '';
     /* physical sector (e.g. a 128 B or 256 B iRMX sector) instead of the 512 B inspection unit */
     const phys = Number.isFinite(pOff) && Number.isFinite(pLen) && pLen > 0;
-    const start = phys ? pOff : n * d.bps;
-    const end = Math.min(start + (phys ? pLen : d.bps), bytes.length);
+    const span = phys ? null : flSpanAt(n); /* a multi-slot sector (RWTS18): show all of it */
+    const start = phys ? pOff : (span ? span.start : n * d.bps);
+    const end = Math.min(start + (phys ? pLen : (span ? span.len : d.bps)), bytes.length);
     if (start >= bytes.length) return '';
     let out = '<span class="muted" style="display:block;margin-bottom:6px">Sector Data (' + (end - start) + 'B):</span>\n';
     for (let p = start; p < end; p += 16) {
@@ -15041,7 +15289,8 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     };
     const tracks=L.tracks.map(t=>{
       let sectors;
-      if(!useIds){
+      /* a track whose sector numbers overflow the disk's slot count (e.g. a 16-sector track 0 on a disk whose tracks hold 6) is drawn as its own full ring, so all its sectors share one length */
+      if(!useIds||t.sectors.some(q=>{const s=idOf(q);return s!==null&&s-minId>=n})){
         const ord=t.sectors.map((q,i)=>({q,i,k:key(q,i)})).sort((x,y)=>x.k-y.k||x.i-y.i);
         const w=1/(ord.length||1);
         sectors=ord.map((o,r)=>place(o.q,r*w,w));
@@ -15076,8 +15325,9 @@ if(!nomCache||nomCache.d!==disk||nomCache.b!==bytes)nomCache={d:disk,b:bytes,v:n
     return ['rec-ok',q.viaAlt?'data OK (checksum verified by another revolution or an alternate clock-recovery pass)':'data OK',true];
   }
   function recSectorStats(q,lbaI,size,levels){
-    if(q.off===undefined)return levels.get(lbaI)||{isF6:false,fillKind:null,isBadContent:false,percent:0,nonzero:0,byteCount:size};
-    const start=q.off, end=Math.min(q.off+q.len,bytes.length), n=Math.max(0,end-start);
+    const span=q.off===undefined&&q.len>size?flSpanAt(lbaI):null; /* a multi-slot sector (RWTS18): count over the whole sector */
+    if(q.off===undefined&&!span)return levels.get(lbaI)||{isF6:false,fillKind:null,isBadContent:false,percent:0,nonzero:0,byteCount:size};
+    const start=span?span.start:q.off, end=Math.min(start+(span?span.len:q.len),bytes.length), n=Math.max(0,end-start);
     let nz=0,f6=0,e5=0,ff=0,zc=0;
     for(let i=start;i<end;i++){const b=bytes[i];if(b!==0)nz++;else zc++;if(b===0xF6)f6++;if(b===0xE5)e5++;if(b===0xFF)ff++}
     const sig=[45,61,91,66,65,68,32,83,69,67,84,79,82,93,61,45];let isSig=n>=16;for(let i=0;isSig&&i<16;i++)if(bytes[start+i]!==sig[i])isSig=false;
@@ -17268,7 +17518,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     const d=disk,isMac=!!(d.fsType&&d.fsType.startsWith('MAC_'));
     $('downloadResource').hidden=true;$('downloadResource').disabled=true;
     $('downloadFile').textContent=isMac?'Download data fork':'Download file';
-    $('stats').innerHTML=[['Image size',sizeFmt(bytes.length)],[d.geo&&d.geo.sizeText?'512-byte units':'Logical sectors',fmt(d.total)],['Sector size',(d.geo&&d.geo.sizeText)||(fmt(d.bps)+' B')],['Format',d.valid?d.fatType+(d.platform?' · '+d.platform:''):(d.formatLabel||'Raw / unknown')]].map((x,i)=>'<div class="stat" data-glean-id="stat-'+['image-size','sector-count','sector-size','fat-type'][i]+'"><div class="value">'+esc(x[1])+'</div><div class="caption">'+esc(x[0])+'</div></div>').join('');
+    $('stats').innerHTML=[['Image size',sizeFmt(bytes.length)],[d.geo&&d.geo.sizeText?'512-byte units':'Logical sectors',fmt(d.total)],['Sector size',(d.geo&&d.geo.sizeText)||flSizeText()||(fmt(d.bps)+' B')],['Format',d.valid?d.fatType+(d.platform?' · '+d.platform:''):(d.formatLabel||'Raw / unknown')]].map((x,i)=>'<div class="stat" data-glean-id="stat-'+['image-size','sector-count','sector-size','fat-type'][i]+'"><div class="value">'+esc(x[1])+'</div><div class="caption">'+esc(x[0])+'</div></div>').join('');
     
     $('maptype').textContent=d.valid?(d.volLabel||d.fatType):(d.formatLabel||'RAW IMAGE');
     renderDiskLayout();
@@ -17364,6 +17614,15 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
   }
 
   function hyperFacts(){if(!fluxInfo||!fluxInfo.hyper)return null;const s=fluxInfo.s11Bad||0,n=fluxInfo.s11Tracks||0;return [['Format','Atari ST Hyperformat · 11 × 512 B sectors per track'],['Sector 11',s>0?'Missing or errors on '+s+' of '+n+' tracks; its data may be cut short by the next sector header':'Decodes on every track']]}
+  /* Apple II flux images can mix sector sizes by track (RWTS18 tracks: 768 B sectors; standard tracks: 256 B). Only then is the size given per track, from the decoded layout; otherwise the image size applies. */
+  function flSizeText(){
+    if(!fluxInfo||fluxInfo.fmt!=='apple'||!fluxInfo.layout||!fluxInfo.layout.tracks)return null;
+    const by=new Map();
+    for(const t of fluxInfo.layout.tracks){const sz=[...new Set((t.sectors||[]).filter(q=>q.size&&!q.orphan).map(q=>q.size))];for(const z of sz){if(!by.has(z))by.set(z,[]);by.get(z).push(t.cyl)}}
+    if(!by.has(768))return null;
+    const rng=cs=>{cs=[...cs].sort((a,b)=>a-b);const out=[];for(let i=0;i<cs.length;){let j=i;while(j+1<cs.length&&cs[j+1]===cs[j]+1)j++;out.push(j>i?cs[i]+'\u2013'+cs[j]:String(cs[i]));i=j+1}return (cs.length>1?'tracks ':'track ')+out.join(', ')};
+    return [...by.entries()].sort((a,b)=>b[0]-a[0]).map(([z,cs])=>z+' B on '+rng(cs)).join(' \u00b7 ');
+  }
   function imageGeometry(d){if(d&&d.foreign&&d.geo)return d.geo;if(d&&d.fsType&&d.fsType.startsWith('MAC_')&&d.mac){const tracks=[];let start=0;for(let c=0;c<d.mac.cylinders;c++)for(let h=0;h<d.mac.heads;h++){const sectors=d.mac.sectors[c];tracks.push({cylinder:c,head:h,start,sectors});start+=sectors}return {cylinders:d.mac.cylinders,heads:d.mac.heads,spt:Math.max(...d.mac.sectors),trackMap:tracks,variable:new Set(d.mac.sectors).size>1}}if(d&&d.fsType==='NEXTSTEP_UFS1'&&d.ufs){const fs=d.ufs,scale=fs.fsize/d.bps;if(!Number.isInteger(scale)||scale<1||scale>16||!Number.isInteger(fs.nsect)||fs.nsect<1||!Number.isInteger(fs.spc)||fs.spc<fs.nsect||fs.spc%fs.nsect!==0)return null;const heads=fs.spc/fs.nsect,spt=fs.nsect*scale;if(!Number.isInteger(heads)||heads<1||heads>8||!Number.isInteger(spt)||spt<1)return null;return {cylinders:Math.max(1,Math.ceil(d.total/(heads*spt))),heads,spt,ufsSpt:fs.nsect,ufsSpc:fs.spc,ufsNcyl:fs.ncyl,ufsSectorBytes:fs.fsize,rawPerUfsSector:scale}}if(d&&d.fsType==='SUN_TAR'){if(d.cpio&&d.spt>0&&d.heads>0)return {cylinders:Math.max(1,Math.ceil(d.total/(d.spt*d.heads))),heads:d.heads,spt:d.spt};return {cylinders:80,heads:2,spt:18};}if(!d||!d.valid||!d.spt||!d.heads)return containerGeometry(d);return {cylinders:Math.max(1,Math.ceil(d.total/(d.spt*d.heads))),heads:d.heads,spt:d.spt,hyperFacts:hyperFacts()}}
   /* Image with no recognised filesystem that came from a flux / IMD / KryoFlux decode: the container still knows its track layout. */
   function containerGeometry(d){
@@ -17475,11 +17734,25 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     $('headtracks').innerHTML=tracks.join('');
   }
   
+  /* A decoded sector can span several 256 B image slots (an Apple II RWTS18 sector is 768 B = 3 slots). For such a slot, return the whole sector's extent, so the inspector shows all of it. */
+  function flSpanAt(n){
+    if(!fluxInfo||!fluxInfo.layout||!fluxInfo.layout.tracks||!disk||!disk.bps)return null;
+    if(!fluxInfo._spanMap||fluxInfo._spanFor!==fluxInfo.layout){
+      const m=new Map();
+      for(const t of fluxInfo.layout.tracks)for(const q of (t.sectors||[])){
+        if(q.orphan||!(q.lba>=0)||!(q.len>disk.bps))continue;
+        const slots=Math.ceil(q.len/disk.bps);
+        for(let k=0;k<slots;k++)m.set(q.lba+k,{q,start:q.lba*disk.bps,len:q.len});
+      }
+      fluxInfo._spanMap=m;fluxInfo._spanFor=fluxInfo.layout;
+    }
+    return fluxInfo._spanMap.get(n)||null;
+  }
   function showSector(n){
     if(!disk)return;
     const max=Math.min(disk.total||Math.floor(bytes.length/disk.bps),Math.floor(bytes.length/disk.bps))-1;
     n=Math.max(0,Math.min(Number(n)||0,max));selectedSector=n;$('sectorInput').value=n;
-    const start=n*disk.bps,end=Math.min(bytes.length,start+disk.bps),hexview=$('hexview');
+    const span=flSpanAt(n);const start=span?span.start:n*disk.bps,end=Math.min(bytes.length,start+(span?span.len:disk.bps)),hexview=$('hexview');
     let html='';
     for(let p=start;p<end;p+=16){
       const row=bytes.slice(p,Math.min(p+16,end));
@@ -17494,7 +17767,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     if(disk.fsType==='IRMX86'){try{const lay=fluxInfo&&fluxInfo.hint&&fluxInfo.hint.irmxLayout;if(lay){const hit=[];for(const t of lay)for(const q of t.sectors){if(q.off!==undefined&&q.off<end&&q.off+q.len>start)hit.push({t,q})}
       if(hit.length){const g0=new Map();for(const x of hit){const k='C'+x.t.cyl+' H'+x.t.head+' · '+x.q.size+' B '+(x.t.fm?'FM':'MFM');(g0.get(k)||g0.set(k,[]).get(k)).push(x.q.r)}
         physTxt=' · 512 B inspection window over physical '+[...g0].map(([k,v])=>k+' sector'+(v.length>1?'s ':' ')+(v.length>4?v[0]+'…'+v[v.length-1]+' ('+v.length+')':v.join(','))).join('; ')}}}catch(_){}}
-    $('sectorMeta').textContent='offset 0x'+start.toString(16).toUpperCase() + chsStr + physTxt;
+    $('sectorMeta').textContent='offset 0x'+start.toString(16).toUpperCase() + chsStr + physTxt + (span&&span.q.name?' · '+span.q.name:'');
     hexview.innerHTML+=dc42TagBlockHtml(n);
     
     document.querySelectorAll('.disk-sector.selected').forEach(x=>x.classList.remove('selected'));
