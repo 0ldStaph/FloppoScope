@@ -680,7 +680,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
         <section class="section" data-glean-id="sector-inspector-section">
           <div class="sectionhead"><div><h2>Sector inspector</h2><p>Select a sector above or enter an LBA to inspect raw hex values.</p></div></div>
           <div class="panel" data-glean-id="sector-inspector">
-            <div class="hexbar"><span class="label">LBA</span><input id="sectorInput" type="number" min="0" value="0" aria-label="Sector LBA"><button id="goSector" class="btn" type="button">Go</button><span id="sectorMeta" class="badge"></span></div>
+            <div class="hexbar"><span class="label">LBA</span><input id="sectorInput" type="number" min="0" value="0" aria-label="Sector LBA"><button id="goSector" class="btn" type="button">Go</button><span id="sectorMeta" class="badge"></span><label class="enc-box hidden" id="sectorEncBox">Agat ASCII <select id="sectorEnc" title="ASCII column for Agat disks: auto-detect per sector, or fixed KOI-7 / KOI-8"><option value="auto">Auto-detect</option><option value="koi7">KOI-7 (Agat-7)</option><option value="koi8">KOI-8 (Agat-9)</option></select> <span id="sectorEncNow" class="muted"></span></label></div>
             <div class="unm-banner hidden" id="unmBanner"></div>
             <div class="hexpanel" id="hexview"></div>
           </div>
@@ -767,7 +767,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
               </div>
               <div class="preview-actions">
                 <!-- Dual Text/Hex Mode Switch -->
-                <span class="enc-box hidden" id="previewEncBox"><label>Encoding <select id="previewEnc" title="Character set used to decode text and the hex ASCII column"><option value="auto">Auto-detect</option><option value="utf8">UTF-8</option><option value="cp437">CP437 (DOS / ASCII art)</option><option value="win1252">Windows-1252</option><option value="macroman">Mac OS Roman</option><option value="sjis">Shift-JIS</option><option value="euckr">EUC-KR</option></select></label><label id="previewDosWrap"><input type="checkbox" id="previewDos"> DOS look</label></span>
+                <span class="enc-box hidden" id="previewEncBox"><label>Encoding <select id="previewEnc" title="Character set used to decode text and the hex ASCII column"><option value="auto">Auto-detect</option><option value="utf8">UTF-8</option><option value="cp437">CP437 (DOS / ASCII art)</option><option value="win1252">Windows-1252</option><option value="macroman">Mac OS Roman</option><option value="koi7">KOI-7 (Agat-7 Cyrillic)</option><option value="koi8">KOI-8 (Agat-9 Cyrillic)</option><option value="sjis">Shift-JIS</option><option value="euckr">EUC-KR</option></select></label><label id="previewDosWrap"><input type="checkbox" id="previewDos"> DOS look</label></span>
                 <div class="preview-mode-toggle hidden" id="previewModeToggle">
                   <button type="button" class="active" data-preview-mode="formatted">Formatted / Text</button>
                   <button type="button" data-preview-mode="hex">Hex Dump</button>
@@ -999,6 +999,96 @@ function atasciiText(data){
   }
   return s;
 }
+/* KOI-7 N1 (Soviet 7-bit code used on Agat): codes 0x40-0x5F are Latin capitals, 0x60-0x7F are Cyrillic capitals (Agat-7/9 display).
+   Shift on a Cyrillic key gives the Latin capital with the same code, so inside a word that already contains Cyrillic letters the Latin
+   capitals that look like Cyrillic letters are read as those letters. Words made only of Latin capitals (headers) stay Latin.
+   The high bit is the Apple display attribute and is ignored; CR and LF end a line, a zero byte ends the text. */
+const KOI7_UPPER='ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧЪ';
+const KOI7_LOWER='юабцдефгхийклмнопярстужвьызшэщчъ';
+const KOI7_LOOK={A:'А',E:'Е',O:'О',P:'Р',C:'С',X:'Х',Y:'У',K:'К',M:'М',H:'Н',T:'Т'};
+function koi7Text(data){
+  let raw='';
+  for(const c0 of data){
+    if(c0===0)break;
+    const c=c0&0x7f;
+    if(c===0x0d||c===0x0a)raw+='\n';
+    else if(c===0x09)raw+='\t';
+    else if(c<0x20)continue;
+    else if(c<0x60)raw+=String.fromCharCode(c);
+    else raw+=KOI7_UPPER[c-0x60];
+  }
+  return koi7Fix(raw);
+}
+/* Word rule shared by text and names: a run of letters that contains Cyrillic letters reads its Latin capitals as the matching Cyrillic letters. */
+function koi7Fix(raw){
+  return raw.replace(/[A-Za-z\u0410-\u044f]+/g,w=>/[\u0410-\u044f]/.test(w)?w.replace(/[A-Z]/g,ch=>KOI7_LOOK[ch]||ch):w);
+}
+/* Agat catalog name (30 bytes, high bit set, space padded): Russian names are stored as codes 0x60-0x7F (shown as Cyrillic capitals), e.g. 'buhgalteriq' = БУХГАЛТЕРИЯ. */
+function koi7Name(b){
+  let raw='';
+  for(const c0 of b){const c=c0&0x7f;if(c<0x20)raw+=' ';else if(c<0x60)raw+=String.fromCharCode(c);else raw+=KOI7_UPPER[c-0x60]}
+  return koi7Fix(raw);
+}
+window.koi7Text = koi7Text; /* the Formatted/Text view decodes KOI-7 manually from the main script */
+/* Agat-9 text (the app's KOI-8 choice): 7-bit codes 0x60-0x7F are lowercase Cyrillic, high-bit codes 0xE0-0xFF are capitals, and 0xC0-0xDF stay Latin capitals. Codes 0x40-0x5F are Latin capitals in both forms. Verified letter for letter against a mixed-case Agat-9 text. */
+function agatKoi8Char(b){
+  const c=b&0x7f;
+  if(c<0x20)return null;
+  if(c<0x60)return String.fromCharCode(c);
+  return b<0x80?KOI7_LOWER[c-0x60]:KOI7_UPPER[c-0x60];
+}
+function koi8Text(data){
+  let out='';
+  for(let i=0;i<data.length;i++){
+    const b=data[i];
+    if(b===0)break;
+    const c=b&0x7f;
+    if(c===0x0d){out+='\n';if((data[i+1]&0x7f)===0x0a)i++}
+    else if(c===0x0a)out+='\n';
+    else if(c===0x09)out+='\t';
+    else{const ch=agatKoi8Char(b);if(ch!==null)out+=ch}
+  }
+  return out;
+}
+/* Agat catalog name read as KOI-8 (Agat-9). Control codes become spaces; the caller trims. */
+function koi8Name(b){
+  let raw='';
+  for(const c of b){const ch=agatKoi8Char(c);raw+=ch===null?' ':ch}
+  return raw;
+}
+/* Detection. Agat-9 text is mostly 7-bit lowercase codes (0x60-0x7F) with capitals in the high-bit range (0xE0-0xFF). Agat-7 text is all capitals, so it has no 7-bit lowercase codes next to high-bit capitals. */
+function agatTextIsKoi8(d){
+  let low7=0,up=0;
+  for(let i=0;i<d.length;i++){const b=d[i];if(b<0x80){if(b>=0x60)low7++}else if(b>=0xe0)up++}
+  return low7>=8&&up>=2&&low7>=4*up;
+}
+/* A sector counts as text only when nearly all its bytes are text codes (letters, digits, punctuation, spaces, CR/LF/tab, masking the high bit) and letters are a real share. Binary, zero-filled and blank sectors fail. */
+function agatSectorIsText(d,enc){
+  const n=d.length;
+  if(n<16)return false;
+  let good=0,letters=0;
+  for(let i=0;i<n;i++){
+    const c=d[i]&0x7f;
+    if(c===9||c===10||c===13||c>=0x20){good++;if(c>=0x40)letters++}
+  }
+  return good>=0.92*n&&letters>=0.3*n;
+}
+window.agatSectorIsText = agatSectorIsText;
+/* Detection for one catalog name: a 7-bit lowercase code and a high-bit capital in the same name. Apple-style all-high-bit names stay caps. */
+function agatNameIsKoi8(b){
+  let low7=false,up=false;
+  for(const c of b){if(c<0x80){if(c>=0x60)low7=true}else if(c>=0xe0)up=true}
+  return low7&&up;
+}
+function agatName(b){return agatNameIsKoi8(b)?koi8Name(b):koi7Name(b)}
+/* One byte in an Agat ASCII column (hex dump and sector views). KOI-8: Agat-9 mapping. KOI-7: caps, as koi7Text. */
+function agatAsciiChar(b,enc){
+  const c=b&0x7f;
+  if(enc==='koi8')return c<0x20?'.':agatKoi8Char(b);
+  if(c<0x20)return '.';
+  return c<0x60?String.fromCharCode(c):KOI7_UPPER[c-0x60];
+}
+window.koi8Text = koi8Text; window.agatTextIsKoi8 = agatTextIsKoi8; window.agatAsciiChar = agatAsciiChar; /* used by the main script */
 function appleText(data){
   let s='';
   for(const c0 of data){
@@ -1059,6 +1149,7 @@ function previewText(file,data){
   if(enc==='petscii')return {text:petsciiText(data),note:'PETSCII text · shown with the lowercase/uppercase character set.'};
   if(enc==='atascii')return {text:atasciiText(data),note:'ATASCII text (0x9B = end of line).'};
   if(enc==='apple')return {text:appleText(data),note:'Apple II text (high bit stripped; CR = end of line).'};
+  if(enc==='koi7'){const k8=agatTextIsKoi8(data);return {text:k8?koi8Text(data):koi7Text(data),note:k8?'KOI-8 text (Agat-9), auto-detected: lowercase and uppercase Cyrillic. Change Encoding to override.':'KOI-7 text (Agat-7): Cyrillic capitals; Latin capitals inside Cyrillic words are shown as the matching Cyrillic capitals. Change Encoding to override.'}}
   return null;
 }
 
@@ -1430,6 +1521,18 @@ function unwrap(ab,name){
       }else out=data.slice();
       return {ab:out.buffer,container:'ATR',hint:{atari8:true,bps:secSize},note:'Atari ATR header removed ('+fmtN(para*16)+' data bytes, '+secSize+'-byte sectors'+(secSize===256?'; the three 128-byte boot sectors were zero-padded to 256 bytes for a uniform sector grid':'')+')'};
     }
+  }
+  /* Agat 140 KB .DSK files: a standard 143,360-byte DOS 3.3 grid followed by the 128-byte "AGAT-DISK" label block (optionally a 4-byte trailer). */
+  if((b.length===143488||b.length===143492)&&(ext==='dsk'||ext==='')&&String.fromCharCode(...b.subarray(143360,143369))==='AGAT-DISK'){
+    const grid=b.slice(0,143360);
+    return {ab:grid.buffer,container:'Agat 140 KB .DSK wrapper',hint:{agat140:true},note:'Agat 140 KB label block removed ('+(b.length-143360)+' trailing bytes); sector grid is 143,360 bytes'};
+  }
+  /* Agat 840 KB .DSK files: the 860,160-byte sector grid, optionally preceded by a 256-byte header and followed by a 128-byte epilogue and/or 4-byte trailer.
+     The grid starts at sector 0 after the wrapper is removed (the header is skipped only when present). */
+  const agatWrapOff=({0:0,4:0,128:0,132:0,256:256,260:256,384:256,388:256})[b.length-860160];
+  if(agatWrapOff!==undefined&&b.length>860160&&(ext==='dsk'||ext==='')){
+    const grid=b.slice(agatWrapOff,agatWrapOff+860160);
+    return {ab:grid.buffer,container:'Agat .DSK wrapper',hint:{},note:'Agat 840 KB wrapper removed ('+(agatWrapOff?'256-byte header + ':'')+(b.length-860160-agatWrapOff)+' trailing bytes); sector grid is 860,160 bytes'};
   }
   if(b.length===183936&&(ext==='xfd'||ext==='atr'||ext==='dsk'||ext==='')){
     const out=new Uint8Array(720*256);
@@ -2125,7 +2228,7 @@ function decodeApple(bytes,name,hint){
   if(is525){
     for(const order of orders){
       const secOff=(t,s)=>(t*16+(order==='po'?APPLE_REV[s]:s))*256;
-      const d=tryDos33(bytes,order,secOff,tracks,ext);
+      const d=tryDos33(bytes,order,secOff,tracks,ext,16,!!(hint&&hint.agat140));
       if(d)return d;
       const blkOffs=b=>{const t=b>>3,j=b&7;return order==='po'?[b*512,b*512+256]:[(t*16+APPLE_REV[2*j])*256,(t*16+APPLE_REV[2*j+1])*256]};
       const p=tryProdos(bytes,order,blkOffs,256,tracks,name);
@@ -2139,36 +2242,146 @@ function decodeApple(bytes,name,hint){
   }
   return null;
 }
-function tryDos33(bytes,order,secOff,tracks,ext){
-  const rd=(t,s)=>{const o=secOff(t,s);return (t>=0&&t<tracks&&s>=0&&s<16&&o+256<=bytes.length)?bytes.subarray(o,o+256):null};
+/* ---------- Agat 840 KB: DOS 3.3 volume layout ----------
+   Agat 840 KB disks carry an Apple DOS 3.3 VTOC, catalog and track/sector lists on 160 tracks of 21 sectors x 256 B.
+   The .DSK file stores tracks in order (track n at n x 5,376 bytes) with sectors in logical order 0..20. */
+function decodeAgatDos(bytes,name){
+  const len=bytes.length;
+  if(len!==860160&&len!==860164)return null;
+  return tryDos33(bytes.subarray(0,860160),'do',(t,s)=>(t*21+s)*256,160,extOf(name),21);
+}
+/* ---------- Agat raw images without a recognised filesystem (Soviet Apple II-compatible micro) ----------
+   840 KB (MFM, 5.25-inch DOS track format): 80 cylinders x 2 sides = 160 tracks, 21 sectors x 256 B per track, 860,160 bytes.
+   Track n is cylinder n/2, side n%2, and the file stores tracks in that order (5,376 bytes each), sectors 0..20 in order.
+   Some images carry 4 extra bytes at the end (860,164 bytes); they lie outside the sector grid and are not shown as a sector.
+   The sector checksum (Apple II sum) is not stored in the image, so sector data cannot be verified here.
+   140 KB: 35 tracks x 16 sectors x 256 B = 143,360 bytes (Apple II DOS 3.3 geometry). DOS 3.3 and ProDOS volumes are decoded
+   earlier by decodeApple; this fallback only shows the sector map when no volume is recognised.
+   The geometry is inferred from the image size; no Agat volume format is decoded here. */
+function decodeAgatRaw(bytes,name){
+  const len=bytes.length;
+  let geo,bps,total;
+  if(len===860160||len===860164){
+    bps=256;total=860160/256;
+    geo=makeGeo({order:uniformOrder(80,2,21,false),label:'Agat 840 KB · 80 cyl × 2 sides × 21 × 256 B',badge:'AGAT 840 KB',
+      facts:[['Format','Agat 840 KB, MFM 300 rpm 250 kbit/s'],['Cylinders','80'],['Sides','2'],['Sectors per track','21 (256 B), numbered 0–20'],['Track order','Cylinder/side alternating: track n = cylinder n/2, side n%2'],['Image bytes',String(len)]],
+      note:'Track data is stored in track order, 5,376 bytes per track. The sector checksum is not stored in the image.'+(len===860164?' The last 4 bytes are outside the 860,160-byte sector grid and are not part of any sector.':'')});
+  }else if(len===143360){
+    bps=256;total=560;
+    geo=makeGeo({order:uniformOrder(35,1,16,false),label:'Agat 140 KB · 35 tracks × 16 × 256 B',badge:'AGAT 140 KB',
+      facts:[['Format','Agat 140 KB (inferred from image size)'],['Tracks','35'],['Sectors per track','16 (256 B)']],
+      note:'Same geometry as an Apple II 5.25-inch DOS 3.3 disk. No DOS 3.3 or ProDOS volume was recognised in this image.'});
+  }else return null;
+  return baseDisk({fsType:'AGAT_RAW',formatLabel:geo.label+' · no recognised filesystem',name:'Agat disk',bps,total,actualSectors:total,usable:total,spt:geo.spt,heads:geo.heads,geo,
+    regions:regionsFrom(total,[{name:'Sector 0',kind:'boot',lbas:new Set([0])}],'Disk data'),
+    boot:[['—','Filesystem','None recognised'],['—','Note','No volume directory the decoder knows was found; sectors are shown in their stored order.']],
+    bootFacts:[['Filesystem','None recognised'],['Image bytes',String(len)]],bootLabel:'Sector 0',bootNote:'Sector 0 is the first sector of the image.',lbaLabel:l=>'sector '+l});
+}
+/* ---------- Sprajt OS (Agat 840 KB, 1992): custom catalog, no DOS 3.3 VTOC ----------
+   The 860,160-byte grid is 3,360 linear 256-byte blocks (block = track×21 + sector, as for the other Agat 840 KB images).
+   Catalog: 32-byte records in any block (a record may be repeated in several blocks):
+     0–14  name, high bit set and space padded (KOI-7 for Cyrillic)    15  flags (0x80 = locked)
+     16    0x02    17–18  index block (LE16)    19–20  length in blocks, index included (LE16)    21  0x01
+   File data: the index block holds 16-bit LE block numbers of the file's data blocks, in order, ended by a zero word.
+   A record is accepted only when its index block lists exactly length−1 valid blocks. */
+function decodeSprajt(bytes,name){
+  if(bytes.length!==860160)return null;
+  const NB=860160/256;
+  const blk=b=>bytes.subarray(b*256,b*256+256);
+  const indexOf=s=>{
+    const x=blk(s),out=[];
+    for(let i=0;i<256;i+=2){const w=x[i]|(x[i+1]<<8);if(w===0)break;if(w>=NB||w===s)return null;out.push(w)}
+    return out;
+  };
+  const found=new Map(),catLbas=new Set();
+  for(let b=0;b<NB;b++){
+    const c=blk(b);
+    for(let r=0;r<8;r++){
+      const e=c.subarray(r*32,r*32+32);
+      if(e[16]!==2||e[21]!==1)continue;
+      const raw=Array.from(e.subarray(0,15),x=>x&0x7f);
+      if(!raw.every(x=>x>=32&&x<127))continue;
+      const nm=trimR(koi7Name(e.subarray(0,15)));
+      const start=e[17]|(e[18]<<8),len=e[19]|(e[20]<<8);
+      if(!nm||start<1||start>=NB||len<2)continue;
+      const key=nm+'@'+start;
+      if(found.has(key))continue;
+      const idx=indexOf(start);
+      if(!idx||idx.length!==len-1)continue;
+      found.set(key,{nm,start,len,flag:e[15],idx,rec:b});
+      catLbas.add(b);
+    }
+  }
+  if(found.size<3)return null;
+  const list=[...found.values()].sort((a,b)=>a.start-b.start);
+  const entries=[],indexLbas=new Set();
+  const textRe=/\.(TXT|HLP|DEF)$/;
+  for(const f of list){
+    indexLbas.add(f.start);
+    const segs=f.idx.map(n=>({off:n*256,len:256}));
+    const isText=textRe.test(f.nm);
+    let sz=segs.length*256;
+    if(isText){
+      /* text files are padded to whole blocks: drop trailing zero bytes */
+      const at=i=>bytes[segs[Math.floor(i/256)].off+(i%256)];
+      while(sz>0&&at(sz-1)===0)sz--;
+    }
+    const shown=segName(f.nm);
+    entries.push({name:shown,path:shown,size:sz,directory:false,deleted:false,cluster:f.start,chain:[f.start,...f.idx],
+      kind:(isText?'TXT':'BIN')+(f.flag&0x80?' · locked':''),reader:segReader(bytes,segs,sz),textEnc:isText?'koi7':'',
+      exportName:shown,sectorsListed:f.len,note:'Index block '+f.start+' lists '+f.idx.length+' data blocks.'});
+  }
+  const geo=makeGeo({order:uniformOrder(80,2,21,false),label:'Agat 840 KB · 80 cyl × 2 sides × 21 × 256 B',badge:'AGAT 840 KB',
+    facts:[['Format','Agat 840 KB, MFM 300 rpm 250 kbit/s'],['Cylinders','80'],['Sides','2'],['Sectors per track','21 (256 B)'],['Filesystem','Sprajt OS (custom catalog)'],['Image bytes',String(bytes.length)]],
+    note:'Sprajt OS has no DOS 3.3 VTOC. Its blocks use the same linear order as the other Agat 840 KB images.'});
+  const regions=regionsFrom(NB,[{name:'Block 0 (boot)',kind:'boot',lbas:new Set([0])},{name:'Index blocks',kind:'fat',lbas:indexLbas},{name:'Catalog blocks',kind:'root',lbas:catLbas}],'File data');
+  return baseDisk({fsType:'SPRAJT_OS',agat:true,formatLabel:'Sprajt OS · Agat 840 KB · '+entries.length+' files',name:'Sprajt OS disk',volLabel:'Sprajt OS',bps:256,total:NB,actualSectors:NB,usable:NB,spt:21,heads:2,geo,regions,
+    boot:[['—','Filesystem','Sprajt OS (custom catalog, no DOS 3.3 VTOC)'],['—','Catalog records',String(found.size)],['—','File index','Each file’s start block lists its data blocks as 16-bit numbers']],
+    bootFacts:[['Filesystem','Sprajt OS'],['Files',String(entries.length)],['Image bytes',String(bytes.length)]],bootLabel:'Block 0',bootNote:'Block 0 holds the Sprajt OS boot code.',
+    fileEntries:entries,idLabel:'Index block',kindLabel:'File type',lbaLabel:l=>'block '+l});
+}
+function tryDos33(bytes,order,secOff,tracks,ext,spt=16,agat=false){
+  const apple16=spt===16&&!agat; /* 16-sector Apple II layout, unless the image carries the Agat label block */
+  const rd=(t,s)=>{const o=secOff(t,s);return (t>=0&&t<tracks&&s>=0&&s<spt&&o+256<=bytes.length)?bytes.subarray(o,o+256):null};
   const v=rd(17,0);
   if(!v)return null;
-  if(!(v[1]>0&&v[1]<tracks&&v[2]>=1&&v[2]<=15&&v[3]>=1&&v[3]<=4&&v[0x35]===16&&(le16(v,0x36)===256||((v[0x36]<<8)|v[0x37])===256)&&(v[0x34]===tracks||v[0x34]===35||v[0x34]===40)))return null;
+  if(!(v[1]>0&&v[1]<tracks&&v[2]>=1&&v[2]<spt&&v[3]>=1&&v[3]<=4&&v[0x35]===spt&&(le16(v,0x36)===256||((v[0x36]<<8)|v[0x37])===256)&&(v[0x34]===tracks||v[0x34]===35||v[0x34]===40)))return null;
   const catTracks=v[1];
   /* walk catalog */
   const entries=[],catLbas=new Set(),tsLbas=new Set();
-  let t=v[1],s=v[2],guard=0;const seen=new Set();
+  const seen=new Set();
   const lbaOf=(tt,ss)=>secOff(tt,ss)/256;
   const freeAt=(tt,ss)=>{const bm=0x38+4*tt;if(bm+2>=v.length)return false;const bits=(v[bm]<<8)|v[bm+1];return !!(bits&(1<<ss))};
   let structuralOk=true;
+  /* Agat 840 KB: an entry whose type byte is 0xFF is a subdirectory; its catalog starts at its track/sector pointer and is read the same way. */
+  const walkCat=(t0,s0,prefix,depth)=>{
+  let t=t0,s=s0,guard=0;
   while(t!==0&&guard++<40){
     const c=rd(t,s);
-    if(!c||seen.has(t*16+s)){structuralOk=false;break}
-    seen.add(t*16+s);catLbas.add(lbaOf(t,s));
+    if(!c||seen.has(t*256+s)){structuralOk=false;return}
+    seen.add(t*256+s);catLbas.add(lbaOf(t,s));
     for(let i=0;i<7;i++){
       const e=c.subarray(0x0b+35*i,0x0b+35*i+35);
-      if(e[0]===0)continue;
+      if(e[0]===0||(e[0]===0xff&&e.subarray(3,33).every(x=>x===0)))continue;
       const deleted=e[0]===0xff,tsT=deleted?e[0x20]:e[0],tsS=e[1];
       const type=e[2],code=type&0x7f;
-      const nm=trimR(Array.from(e.subarray(3,33),c2=>{const x=c2&0x7f;return x>=32&&x<127?String.fromCharCode(x):' '}).join(''))||'(unnamed)';
+      const nm=trimR(apple16?Array.from(e.subarray(3,33),c2=>{const x=c2&0x7f;return x>=32&&x<127?String.fromCharCode(x):' '}).join(''):agatName(e.subarray(3,33)))||'(unnamed)';
+      if(spt!==16&&type===0xff&&e[0]>0&&e[0]<tracks){
+        /* a directory's first entry points back at its parent catalog: skip it rather than recurse */
+        if(seen.has(e[0]*256+e[1]))continue;
+        const dn=segName(nm),dpath=prefix?prefix+'/'+dn:dn;
+        entries.push({name:dn,path:dpath,size:0,directory:true,cluster:lbaOf(e[0],e[1]),chain:[lbaOf(e[0],e[1])],kind:'DIR',deleted:false,note:''});
+        if(depth<4)walkCat(e[0],e[1],dpath,depth+1);
+        continue;
+      }
       const sectors=le16(e,33);
       /* T/S list chain */
       const pairs=[],lists=[];
       let lt=tsT,ls=tsS,g2=0;const seen2=new Set();
       while(lt!==0&&g2++<200){
         const l=rd(lt,ls);
-        if(!l||seen2.has(lt*16+ls))break;
-        seen2.add(lt*16+ls);lists.push(lbaOf(lt,ls));
+        if(!l||seen2.has(lt*256+ls))break;
+        seen2.add(lt*256+ls);lists.push(lbaOf(lt,ls));
         const base=le16(l,5)/122;
         for(let k=0;k<122;k++){pairs.push([l[0x0c+2*k],l[0x0d+2*k]])}
         lt=l[1];ls=l[2];
@@ -2199,26 +2412,29 @@ function tryDos33(bytes,order,secOff,tracks,ext){
       const kmap={0:'TXT',1:'INT BASIC',2:'APPLESOFT',4:'BIN',8:'S',0x10:'REL',0x20:'A (new)',0x40:'B (new)'};
       const emap={0:'.txt',1:'.int',2:'.bas',4:'.bin'};
       const kind=(kmap[code]||'type $'+H2(code))+(type&0x80?' · locked':'');
-      const ent={name:segName(nm),path:segName(nm),size:sz,directory:false,deleted,cluster:chain.length?chain[Math.min(lists.length,chain.length-1)]:0,chain,kind,reader:segReader(bytes,segs,sz),
-        textEnc:code===0?'apple':code===2?'applesoft':'',exportName:segName(nm)+(emap[code]||''),sectorsListed:sectors,note:''};
+      const ent={name:segName(nm),path:prefix?prefix+'/'+segName(nm):segName(nm),size:sz,directory:false,deleted,cluster:chain.length?chain[Math.min(lists.length,chain.length-1)]:0,chain,kind,reader:segReader(bytes,segs,sz),
+        textEnc:code===0?(apple16?'apple':'koi7'):code===2?'applesoft':'',exportName:segName(nm)+(emap[code]||''),sectorsListed:sectors,note:''};
       if(deleted){const fr=dataSecs.filter(x=>x&&freeAt(x[0],x[1])).length;ent.recover=recoverInfo(dataSecs.filter(x=>x).length,fr,sz||1)}
       entries.push(ent);
     }
     t=c[1];s=c[2];
   }
+  };
+  walkCat(v[1],v[2],'',0);
   if(!structuralOk&&entries.length===0)return null;
   if(!structuralOk)return null;
   let freeN=0,usedN=0;
-  for(let tt=0;tt<tracks;tt++)for(let ss=0;ss<16;ss++){if(freeAt(tt,ss))freeN++;else usedN++}
+  if(spt===16)for(let tt=0;tt<tracks;tt++)for(let ss=0;ss<16;ss++){if(freeAt(tt,ss))freeN++;else usedN++}
   const total=bytes.length/256;
-  const boot=[['—','Filesystem','Apple DOS 3.3 (VTOC at track 17, sector 0)'],['0x003','DOS release',String(v[3])],['0x006','Volume number',String(v[6])],['0x001','Catalog start','Track '+v[1]+' · Sector '+v[2]],['0x034','Tracks × sectors',v[0x34]+' × '+v[0x35]],['—','Sector order',order==='po'?'ProDOS order (.po) — DOS sectors remapped':'DOS order (.do / .dsk)'],['—','Catalog entries',fmtN(entries.length)],['—','Free sectors (VTOC)',fmtN(freeN)+' of '+fmtN(freeN+usedN)]];
-  const geo=makeGeo({order:uniformOrder(tracks,1,16,false),label:'Apple II 5.25" · '+tracks+' tracks',badge:'APPLE II 5.25" DISK',hub:'TRACK / SECTOR',
-    facts:[['Format','Apple DOS 3.3'],['Tracks',String(tracks)],['Sectors per track','16'],['Sector size','256 B'],['Volume number',String(v[6])],['Image order',order==='po'?'ProDOS order':'DOS order']],
-    note:order==='po'?'This DOS 3.3 volume is stored in a ProDOS-ordered image; the sector inspector shows image order, catalog and file sectors are remapped.':'Sectors are in DOS 3.3 logical order.',locFmt:p=>'Track '+p.cylinder+' · Sector '+(p.sector-1)});
+  const boot=[['—','Filesystem',(agat?'Agat DOS 3.3':'Apple DOS 3.3')+' (VTOC at track 17, sector 0)'],['0x003','DOS release',String(v[3])],['0x006','Volume number',String(v[6])],['0x001','Catalog start','Track '+v[1]+' · Sector '+v[2]],['0x034','Tracks × sectors',v[0x34]+' × '+v[0x35]],['—','Sector order',order==='po'?'ProDOS order (.po) — DOS sectors remapped':'DOS order (.do / .dsk)'],['—','Catalog entries',fmtN(entries.length)],['—','Free sectors (VTOC)',fmtN(freeN)+' of '+fmtN(freeN+usedN)]];
+  const geoHeads=spt===16?1:2,geoCyl=tracks/geoHeads;
+  const geo=makeGeo({order:uniformOrder(geoCyl,geoHeads,spt,false),label:agat?'Agat 140 KB · '+tracks+' tracks × 16 sectors × 256 B':spt===16?'Apple II 5.25" · '+tracks+' tracks':'Agat 840 KB · '+geoCyl+' cylinders × 2 sides × '+spt+' sectors',badge:agat?'AGAT 140 KB DOS 3.3':spt===16?'APPLE II 5.25" DISK':'AGAT 840 KB DOS 3.3',hub:'TRACK / SECTOR',
+    facts:[['Format',agat?'Agat 140 KB DOS 3.3 (35 tracks × 16 sectors)':spt===16?'Apple DOS 3.3':'Apple DOS 3.3 layout (Agat 840 KB)'],['Tracks',spt===16?String(tracks):geoCyl+' cylinders × 2 sides ('+tracks+' DOS tracks, track n = cylinder n÷2, side n mod 2)'],['Sectors per track',String(spt)],['Sector size','256 B'],['Volume number',String(v[6])],['Image order',order==='po'?'ProDOS order':'DOS order']],
+    note:order==='po'?'This DOS 3.3 volume is stored in a ProDOS-ordered image; the sector inspector shows image order, catalog and file sectors are remapped.':'Sectors are in DOS 3.3 logical order.',locFmt:p=>'Track '+(p.cylinder*geoHeads+p.head)+' · Sector '+(p.sector-1)});
   const regions=regionsFrom(total,[{name:'Boot sector (T0 S0)',kind:'boot',lbas:new Set([secOff(0,0)/256])},{name:'VTOC (T17 S0)',kind:'fat',lbas:new Set([secOff(17,0)/256])},{name:'Catalog sectors',kind:'root',lbas:catLbas}],'File data');
-  return baseDisk({fsType:'APPLE_DOS33',formatLabel:'Apple DOS 3.3 · '+tracks+' tracks',name:'Apple DOS 3.3 volume '+v[6],volLabel:'Volume '+v[6],bps:256,total,actualSectors:total,usable:total,spt:16,heads:1,geo,regions,boot,
-    bootFacts:[['Filesystem','Apple DOS 3.3'],['Volume number',String(v[6])],['Boot sector','Track 0 · sector 0']],bootLabel:'Track 0, sector 0 (boot 1)',bootNote:'Apple II disks have no FAT boot record; track 0 sector 0 is shown.',
-    alloc:{free:freeN,used:usedN,reserved:0,bad:0},allocNote:'Allocation comes from the VTOC bitmap in track 17 sector 0.',fileEntries:entries,idLabel:'First data LBA',kindLabel:'File type',lbaLabel:l=>'image sector '+l});
+  return baseDisk({fsType:'APPLE_DOS33',agat:!apple16,formatLabel:(agat?'Agat 140 KB DOS 3.3 · '+tracks+' tracks':spt===16?'Apple DOS 3.3 · '+tracks+' tracks':'Agat 840 KB DOS 3.3 · '+geoCyl+' cylinders × 2 sides × '+spt+' sectors'),name:(agat?'Agat':'Apple')+' DOS 3.3 volume '+v[6],volLabel:'Volume '+v[6],bps:256,total,actualSectors:total,usable:total,spt,heads:geoHeads,geo,regions,boot,
+    bootFacts:[['Filesystem',agat?'Agat DOS 3.3':'Apple DOS 3.3'],['Volume number',String(v[6])],['Boot sector','Track 0 · sector 0']],bootLabel:'Track 0, sector 0 (boot 1)',bootNote:agat?'Agat 140 KB disks have no FAT boot record; track 0 sector 0 is shown.':'Apple II disks have no FAT boot record; track 0 sector 0 is shown.',
+    alloc:spt===16?{free:freeN,used:usedN,reserved:0,bad:0}:null,allocNote:spt===16?'Allocation comes from the VTOC bitmap in track 17 sector 0.':'The VTOC bitmap is not decoded for this 21-sector layout.',fileEntries:entries,idLabel:'First data LBA',kindLabel:'File type',lbaLabel:l=>'image sector '+l});
 }
 function tryProdos(bytes,order,blkOffs,bps,tracks,name){
   const totalBlocksImg=Math.floor(bytes.length/512);
@@ -5459,7 +5675,7 @@ function detect(bytes,name,hint){
       regions:[{name:'Image',start:0,sectors:total,kind:'data'}],boot:[['—','Recognised format',sn.label],['—','Note',sn.msg]],
       bootFacts:[['Recognised format',sn.label],['Status','Not decoded'],['Note',sn.msg]],bootLabel:'Image start',bootNote:sn.msg});
   }
-  const tries=[()=>decodeIpf(bytes),()=>decodeIso9660(bytes),()=>decodeLinuxBoot(bytes),()=>decodeMinix(bytes),()=>decodeOds2(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeQuarterback(bytes),()=>decodeIffDisk(bytes),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeLdos(bytes,name),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeCpmProbe(bytes,hint),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes)];
+  const tries=[()=>decodeIpf(bytes),()=>decodeIso9660(bytes),()=>decodeLinuxBoot(bytes),()=>decodeMinix(bytes),()=>decodeOds2(bytes),()=>decodeIrmx(bytes,hint),()=>decodeThomson(bytes,name),()=>decodeVzDos(bytes,hint),()=>decodeCbm(bytes,name),()=>decodeQuarterback(bytes),()=>decodeIffDisk(bytes),()=>decodeAmiga(bytes),()=>decodeAtari8(bytes,hint),()=>decodeApple(bytes,name,hint),()=>decodeTrdos(bytes),()=>decodeLdos(bytes,name),()=>decodeDfs(bytes,name),()=>decodeSharpMz(bytes),()=>decodeSharpCpm(bytes),()=>decodeSharpCpm400(bytes,hint),()=>decodeKayproCpm(bytes),()=>decodeCpm256(bytes),()=>decodeCpmProbe(bytes,hint),()=>decodeSysV(bytes),()=>decodeOds1(bytes),()=>decodeLisaPreboot(bytes),()=>decodeMzf(bytes),()=>decodeAgatDos(bytes,name),()=>decodeSprajt(bytes,name),()=>decodeAgatRaw(bytes,name)];
   for(const t of tries){
     let r=null;
     try{r=t()}catch(err){r=null}
@@ -10765,7 +10981,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.11'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.9.37'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -10977,7 +11193,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 
   /* ----- cheap per-file details (no full decode): capacity from size, header peek for flux files ----- */
   const FLUX_EXTS=new Set(['scp','raw','hfe','woz','a2r','nib','g64','ipf']),CONTAINER_EXTS=new Set(['dms','msa','td0','imd','dmk','fdi','mdi']);
-  const CAP_BY_SIZE={92160:'90 KB (Atari 810)',133120:'130 KB (Atari 810 ED)',143360:'140 KB (Apple II)',163840:'160 KB (5.25" SS DD)',174848:'C64 35 tracks',175531:'C64 35 tracks + error info',209664:'C64 43 tracks',210483:'C64 43 tracks + error info',184320:'180 KB (5.25" SS DD)',196608:'C64 40 tracks',327680:'320 KB (5.25" DS DD)',349696:'C64 D71',351062:'C64 D71 + error info',368640:'360 KB (5.25" DD)',409600:'400 KB (Mac 3.5" SS)',737280:'720 KB (3.5" DD)',819200:'800 KB (Mac / D81)',901120:'880 KB (Amiga DD)',983040:'960 KB (Amiga DD, 12 sectors/track)',1228800:'1.2 MB (5.25" HD)',1474560:'1.44 MB (3.5" HD)',1802240:'1.76 MB (Amiga HD)',2949120:'2.88 MB (3.5" ED)'};
+  const CAP_BY_SIZE={92160:'90 KB (Atari 810)',133120:'130 KB (Atari 810 ED)',143360:'140 KB (Apple II / Agat)',860160:'840 KB (Agat)',860164:'840 KB (Agat, +4 trailing bytes)',163840:'160 KB (5.25" SS DD)',174848:'C64 35 tracks',175531:'C64 35 tracks + error info',209664:'C64 43 tracks',210483:'C64 43 tracks + error info',184320:'180 KB (5.25" SS DD)',196608:'C64 40 tracks',327680:'320 KB (5.25" DS DD)',349696:'C64 D71',351062:'C64 D71 + error info',368640:'360 KB (5.25" DD)',409600:'400 KB (Mac 3.5" SS)',737280:'720 KB (3.5" DD)',819200:'800 KB (Mac / D81)',901120:'880 KB (Amiga DD)',983040:'960 KB (Amiga DD, 12 sectors/track)',1228800:'1.2 MB (5.25" HD)',1474560:'1.44 MB (3.5" HD)',1802240:'1.76 MB (Amiga HD)',2949120:'2.88 MB (3.5" ED)'};
   /* One-line geometry of the image currently held in the globals (after prepareImage): the same wording for every format.
      Uses the recorded track layout when there is one (flux / IMD / DMK / TD0 / CPC / iRMX), else the filesystem / container geometry. */
   function geoSummary(){
@@ -14418,6 +14634,14 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
       return true;
     } catch (_) { return false; }
   }
+  /* Agat ASCII column choice for the sector inspector and hover: 'auto' detects per sector; KOI-7 / KOI-8 fix it. Non-Agat disks keep 7-bit ASCII. */
+  window.sectorAsciiChoice = 'auto';
+  function sectorAsciiEnc(d, slice) {
+    if (!d || !d.agat) return null;
+    const choice = window.sectorAsciiChoice;
+    const enc = (choice === 'koi7' || choice === 'koi8') ? choice : (agatTextIsKoi8(slice) ? 'koi8' : 'koi7');
+    return agatSectorIsText(slice, enc) ? enc : null; /* non-text sectors keep the 7-bit ASCII column */
+  }
   function getSectorPreviewHTML(n, d, pOff, pLen) {
     if (!bytes || !d || !d.bps) return '';
     /* physical sector (e.g. a 128 B or 256 B iRMX sector) instead of the 512 B inspection unit */
@@ -14426,11 +14650,12 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     const start = phys ? pOff : (span ? span.start : n * d.bps);
     const end = Math.min(start + (phys ? pLen : (span ? span.len : d.bps)), bytes.length);
     if (start >= bytes.length) return '';
-    let out = '<span class="muted" style="display:block;margin-bottom:6px">Sector Data (' + (end - start) + 'B):</span>\n';
+    const sEnc = sectorAsciiEnc(d, bytes.subarray(start, end));
+    let out = '<span class="muted" style="display:block;margin-bottom:6px">Sector Data (' + (end - start) + 'B)' + (sEnc ? ' · ASCII ' + (sEnc === 'koi8' ? 'KOI-8' : 'KOI-7') : '') + ':</span>\n';
     for (let p = start; p < end; p += 16) {
       const row = bytes.slice(p, Math.min(p + 16, end));
       const hx = Array.from(row, hex).join(' ');
-      const asc = Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('');
+      const asc = sEnc ? Array.from(row, b => agatAsciiChar(b, sEnc)).join('') : Array.from(row, b => b >= 32 && b < 127 ? String.fromCharCode(b) : '.').join('');
       out += hx.padEnd(47, ' ') + ' <span class="muted">|</span> <span class="hexascii">' + esc(asc) + '</span>' + (p + 16 < end ? '\n' : '');
     }
     {const tt = dc42TagText(n); if (tt) out += '\n\n<span class="muted">Tag  </span>' + dc42TagHex(n) + ' <span class="muted">|</span> <span class="hexascii">' + esc(dc42TagAscii(n)) + '</span><span style="display:block;white-space:normal;overflow-wrap:anywhere;max-width:78ch;padding-left:5ch;text-indent:0">' + esc(tt) + '</span>';}
@@ -16618,7 +16843,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     if(gfx/hi>=0.25||c1>=hi*0.3)return 'cp437';
     return 'win1252';
   }
-  const ENC_LABEL={utf8:'UTF-8',cp437:'CP437 (DOS)',win1252:'Windows-1252',macroman:'Mac OS Roman',sjis:'Shift-JIS',euckr:'EUC-KR'};
+  const ENC_LABEL={utf8:'UTF-8',cp437:'CP437 (DOS)',win1252:'Windows-1252',macroman:'Mac OS Roman',sjis:'Shift-JIS',euckr:'EUC-KR',koi7:'KOI-7 (Agat-7 Cyrillic)',koi8:'KOI-8 (Agat-9 Cyrillic)'};
   function decodeTextEnc(d,enc){
     let n=d.length;
     {const z=d.lastIndexOf(0x1a);if(z>=0){let t=true;for(let i=z+1;i<n;i++)if(d[i]!==13&&d[i]!==10&&d[i]!==0&&d[i]!==0x1a){t=false;break}if(t)n=z}} /* DOS Ctrl-Z end-of-file marker (and anything after it that is only padding) */
@@ -16636,6 +16861,8 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
       }
       return out;
     }
+    if(enc==='koi7')return koi7Text(d);
+    if(enc==='koi8')return koi8Text(d);
     if(enc==='macroman')return macTextPreview(d);
     const label={win1252:'windows-1252',sjis:'shift_jis',euckr:'euc-kr'}[enc]||'utf-8';
     try{return new TextDecoder(label).decode(d)}catch(_){return new TextDecoder('utf-8').decode(d)}
@@ -16653,6 +16880,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     showEncControls();
   }
   function hexAsciiCol(row,enc){
+    if(enc==='koi7'||enc==='koi8')return Array.from(row,b=>agatAsciiChar(b,enc)).join('');
     return Array.from(row,b=>b>=32&&b<127?String.fromCharCode(b):(b>=128&&enc==='cp437'?DOS_HI[b-128]:(b>=0xa0&&enc==='win1252'?String.fromCharCode(b):'.'))).join('');
   }
   function macTextPreview(d) {
@@ -16672,7 +16900,21 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
       if (activePreviewMode === 'hex') {
         const hexEnc = previewEnc === 'auto' ? detectTextEnc(data.subarray(0, Math.min(data.length, 4096))) : previewEnc;
         text.textContent = renderHexDump(data.subarray(0, Math.min(data.length, TEXT_PREVIEW_LIMIT)), 0, hexEnc);
-        setPreviewState(file, 'hex', (data.length > TEXT_PREVIEW_LIMIT ? 'Hex dump truncated at 256 KiB.' : 'Raw payload hex view.') + (hexEnc === 'cp437' || hexEnc === 'win1252' ? ' ASCII column: ' + ENC_LABEL[hexEnc] + '.' : ''));
+        setPreviewState(file, 'hex', (data.length > TEXT_PREVIEW_LIMIT ? 'Hex dump truncated at 256 KiB.' : 'Raw payload hex view.') + (hexEnc === 'cp437' || hexEnc === 'win1252' || hexEnc === 'koi7' || hexEnc === 'koi8' ? ' ASCII column: ' + ENC_LABEL[hexEnc] + '.' : ''));
+        showEncControls();
+        return;
+      }
+
+      /* A manual Encoding choice also applies to tagged and Mac TEXT files, as it does in the hex view. Auto keeps each file's own decoder. */
+      const taggedText = !!file.textEnc || !!(file.macForks && /^(TEXT|ttro|ttxt)$/.test(String(file.macType||'').trim()));
+      if (taggedText && previewEnc !== 'auto') {
+        const amt = Math.min(data.length, TEXT_PREVIEW_LIMIT), chunk = data.subarray(0, amt);
+        const txt = decodeTextEnc(chunk, previewEnc);
+        const art = previewEnc === 'cp437' || GFX_RE.test(txt);
+        text.textContent = txt;
+        text.classList.toggle('dos', art);
+        text.classList.toggle('dos-look', art && previewDosOn);
+        setPreviewState(file, 'text', 'Text preview \u00b7 ' + ENC_LABEL[previewEnc] + ' decoded (chosen with Encoding)' + (art ? ' \u00b7 fixed-width, no wrapping for block/line graphics.' : '.') + (data.length > amt ? ' Truncated at 256 KiB.' : ''));
         showEncControls();
         return;
       }
@@ -16684,6 +16926,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
           const over = rt.text.length > TEXT_PREVIEW_LIMIT;
           text.textContent = over ? rt.text.slice(0, TEXT_PREVIEW_LIMIT) : rt.text;
           setPreviewState(file, 'text', (rt.note || 'Decoded text preview.') + (over ? ' Truncated at 256 KiB.' : ''));
+          showEncControls();
           return;
         }
       }
@@ -16692,6 +16935,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
         const amt = Math.min(data.length, TEXT_PREVIEW_LIMIT);
         text.textContent = macTextPreview(data.subarray(0, amt));
         setPreviewState(file, 'text', 'Macintosh text (' + file.macType + ') · Mac OS Roman decoded, CR line endings converted.' + (data.length > amt ? ' Truncated at 256 KiB.' : ''));
+        showEncControls();
         return;
       }
 
@@ -16929,6 +17173,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   }
 
   // Toggle formatted vs raw hex mode
+  $('sectorEnc').onchange = e => { window.sectorAsciiChoice = e.target.value; if (selectedSector != null) showSector(selectedSector); };
   $('previewEnc').onchange = e => { previewEnc = e.target.value; if (selectedFile) updateFilePreview(selectedFile); };
   $('previewDos').onchange = e => { previewDosOn = e.target.checked; const pre = $('previewText'); pre.classList.toggle('dos-look', previewDosOn && pre.classList.contains('dos')); };
   $('previewModeToggle').onclick = e => {
@@ -17753,13 +17998,16 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     const max=Math.min(disk.total||Math.floor(bytes.length/disk.bps),Math.floor(bytes.length/disk.bps))-1;
     n=Math.max(0,Math.min(Number(n)||0,max));selectedSector=n;$('sectorInput').value=n;
     const span=flSpanAt(n);const start=span?span.start:n*disk.bps,end=Math.min(bytes.length,start+(span?span.len:disk.bps)),hexview=$('hexview');
+    const sEnc=sectorAsciiEnc(disk,bytes.subarray(start,end));
     let html='';
     for(let p=start;p<end;p+=16){
       const row=bytes.slice(p,Math.min(p+16,end));
-      const hx=Array.from(row,hex).join(' '),asc=Array.from(row,b=>b>=32&&b<127?String.fromCharCode(b):'.').join('');
+      const hx=Array.from(row,hex).join(' '),asc=sEnc?Array.from(row,b=>agatAsciiChar(b,sEnc)).join(''):Array.from(row,b=>b>=32&&b<127?String.fromCharCode(b):'.').join('');
       html+='<div class="hexrow"><span class="hexoff">'+p.toString(16).padStart(8,'0').toUpperCase()+'</span><span class="hexbytes">'+hx+'</span><span class="hexascii">'+esc(asc)+'</span></div>'
     }
     hexview.innerHTML=html;
+    $('sectorEncBox').classList.toggle('hidden',!disk.agat);
+    $('sectorEncNow').textContent=sEnc?'→ '+(sEnc==='koi8'?'KOI-8':'KOI-7'):'';
     
     const gPos = geometryForLba(n, disk);
     const chsStr = (disk && disk.foreign && gPos) ? ' · ' + [locText(n, disk), (()=>{try{return (disk.lbaLabel&&!String(disk.fsType).startsWith('CBM_'))?disk.lbaLabel(n):''}catch(_){return ''}})()].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ') : (disk && disk.valid && gPos) ? ` · T${gPos.cylinder} H${gPos.head} S${gPos.sector}` : '';
