@@ -448,6 +448,14 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
 .del-badge[data-recover="full"]{--rc:#2f9e44}
 .del-badge[data-recover="partial"]{--rc:#e8a317}
 .del-badge[data-recover="overwritten"]{--rc:#d64545}
+.file-row.unmapped-rec td{color:var(--artifact-text-secondary)}
+.file-row.unmapped-rec .filename{font-style:italic}
+.rec-badge{white-space:nowrap}
+.rec-badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;background:var(--rc,#6a1bff)}
+.rec-badge[data-rec="intact"]{--rc:#2f9e44}
+.rec-badge[data-rec="partial"]{--rc:#e8a317}
+.rec-badge[data-rec="carved"]{--rc:#6a1bff}
+.rec-badge[data-rec="overwritten"]{--rc:#d64545}
 
 .unm-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;user-select:none}
 .unm-veil{fill:var(--artifact-background);fill-opacity:.93;stroke:none;pointer-events:none}
@@ -463,6 +471,23 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
 .unm-outline.unm-del{stroke:#6a1bff}.unm-outline.unm-oth{stroke:#111}
 .swatch.unm-sw{background:transparent;border:2px solid #111}.swatch.unm-sw.del{border-color:#6a1bff}
 .unm-banner{margin:8px 0;padding:7px 10px;border-radius:6px;border:1px solid #111;font-size:12.5px;line-height:1.4;background:var(--artifact-background)}.unm-banner.del{border-color:#6a1bff}
+.slack-banner{margin:8px 0;padding:7px 10px;border-radius:6px;border:1px solid #d97706;background:rgba(217,119,6,.08);font-size:12.5px;line-height:1.4}
+.hex-b,.hex-a{display:inline-block}
+.hex-b.hex-slack,.hex-a.hex-slack{background:rgba(217,119,6,.18);color:var(--artifact-text-primary);border-radius:2px}
+.hex-b.hex-eof,.hex-a.hex-eof{box-shadow:inset 2px 0 0 #d97706}
+.hex-b.hex-match,.hex-a.hex-match{background:#fde047;color:#11141a;font-weight:700;border-radius:2px}
+.raw-search-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px solid var(--artifact-border-light);border-radius:6px;background:var(--artifact-well)}
+.raw-search-bar input{flex:1;min-width:200px;border:1px solid var(--artifact-border-dark);border-radius:5px;padding:5px 8px;background:var(--artifact-background);font:12px "SF Mono",Consolas,monospace}
+.raw-search-bar select{border:1px solid var(--artifact-border-dark);border-radius:5px;padding:5px 6px;background:var(--artifact-background);font-size:12px}
+.raw-search-results{margin:0 0 10px;max-height:210px;overflow:auto;border:1px solid var(--artifact-border-light);border-radius:6px}
+.raw-search-results table{width:100%;border-collapse:collapse;font-size:12px}
+.raw-search-results tbody tr{cursor:pointer}
+.raw-search-results tbody tr:hover td{background:var(--artifact-selected)}
+.snap-cmp-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.snap-cmp-table th,.snap-cmp-table td{padding:7px 10px;border-top:1px solid var(--artifact-border-light);text-align:left;vertical-align:top}
+.snap-cmp-table tr.snap-diff td:nth-child(3){background:rgba(217,119,6,.12);font-weight:600}
+.snap-card{border:1px solid var(--artifact-border-light);border-radius:7px;padding:12px 14px;background:var(--artifact-well);margin-top:12px}
+.snap-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .unm-panel{margin-top:14px;border-top:1px solid var(--artifact-border-light);padding-top:10px}.unm-panel summary{cursor:pointer;font-size:13.5px;font-weight:600}
 .unm-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.unm-bar .sub{font-size:12px;color:var(--artifact-text-secondary)}
 .unm-wrap{max-height:260px;overflow:auto}.unm-panel table{width:100%;border-collapse:collapse;font-size:12.5px}.unm-panel th,.unm-panel td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--artifact-border-light);white-space:nowrap}
@@ -660,6 +685,11 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
               <div class="unm-bar"><button id="unmPrev" class="btn" type="button">◀ Previous</button><button id="unmNext" class="btn" type="button">Next ▶</button><button id="unmExport" class="btn" type="button">Export unmapped sectors (.zip)</button><span class="sub" id="unmNote"></span></div>
               <div class="tablewrap unm-wrap"><table><thead><tr><th>LBA range</th><th>Sectors</th><th>Bytes</th><th>Source</th><th>Location</th></tr></thead><tbody id="unmRows"></tbody></table></div>
             </details>
+            <details class="unm-panel hidden" id="slackPanel" data-glean-id="file-slack-panel">
+              <summary id="slackSummary">File slack space</summary>
+              <div class="unm-bar"><span class="sub" id="slackNote">Non-zero bytes past a file’s EOF inside its last allocated cluster (RAM slack and residual cluster slack). Click a row to inspect its sector.</span></div>
+              <div class="tablewrap unm-wrap"><table><thead><tr><th>LBA</th><th>File</th><th>Kind</th><th>EOF offset</th><th>Non-zero slack</th><th>ASCII preview</th></tr></thead><tbody id="slackRows"></tbody></table></div>
+            </details>
           </div>
         </section>
         
@@ -681,7 +711,23 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
           <div class="sectionhead"><div><h2>Sector inspector</h2><p>Select a sector above or enter an LBA to inspect raw hex values.</p></div></div>
           <div class="panel" data-glean-id="sector-inspector">
             <div class="hexbar"><span class="label">LBA</span><input id="sectorInput" type="number" min="0" value="0" aria-label="Sector LBA"><button id="goSector" class="btn" type="button">Go</button><span id="sectorMeta" class="badge"></span><label class="enc-box hidden" id="sectorEncBox">Agat ASCII <select id="sectorEnc" title="ASCII column for Agat disks: auto-detect per sector, or fixed KOI-7 / KOI-8"><option value="auto">Auto-detect</option><option value="koi7">KOI-7 (Agat-7)</option><option value="koi8">KOI-8 (Agat-9)</option></select> <span id="sectorEncNow" class="muted"></span></label></div>
+            <div class="raw-search-bar" data-glean-id="raw-disk-search">
+              <span class="label">Disk search</span>
+              <input id="rawSearchInput" type="search" placeholder="Search entire disk (ASCII text or hex bytes like 55 AA / 46 4F 52 4D)…" aria-label="Search entire disk image">
+              <select id="rawSearchMode" aria-label="Search mode">
+                <option value="ascii-ci">ASCII (case-insensitive)</option>
+                <option value="ascii">ASCII (exact)</option>
+                <option value="hex">Hex bytes</option>
+              </select>
+              <button id="rawSearchBtn" class="btn sm primary" type="button">Search</button>
+              <button id="rawSearchClear" class="btn sm" type="button">Clear</button>
+              <span id="rawSearchMeta" class="quiet"></span>
+            </div>
+            <div class="raw-search-results hidden" id="rawSearchResults">
+              <table><thead><tr><th>LBA</th><th>Offset</th><th>Region / File</th><th>Snippet</th></tr></thead><tbody id="rawSearchRows"></tbody></table>
+            </div>
             <div class="unm-banner hidden" id="unmBanner"></div>
+            <div class="slack-banner hidden" id="slackBanner"></div>
             <div class="hexpanel" id="hexview"></div>
           </div>
         </section>
@@ -702,6 +748,10 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
               <div class="boot-bytes-panel"><h4>Annotated boot-sector bytes</h4><div class="tablewrap boothex"><table class="boot-byte-table"><thead><tr><th>Offset</th><th>Bytes</th><th>ASCII</th><th>Region</th></tr></thead><tbody id="bootRows"></tbody></table></div><div class="boot-key"><span><i class="boot-key-swatch jump"></i>Jump / OEM</span><span><i class="boot-key-swatch bpb"></i>BPB fields</span><span><i class="boot-key-swatch code"></i>Boot code</span><span><i class="boot-key-swatch signature"></i>Signature</span></div></div>
               <div class="boot-strings-panel"><h4>Readable strings</h4><p class="boot-subtext">Printable ASCII runs of at least four characters found in the boot sector.</p><div id="bootStrings" class="boot-strings"></div><h4 class="signature-heading">Signature details</h4><div id="bootSignatureDetails" class="boot-signature-details"></div></div>
             </div>
+          </div>
+          <div class="panel boot-inspector hidden" id="snapshotBootPanel" data-glean-id="snapshot-boot-comparison">
+            <div class="sectionhead"><div><h3>Saved unformat snapshot boot record</h3><p>Historical boot sector preserved inside an unformat snapshot (FRECOVER.DAT, IMAGE.DAT, or MIRROR.FIL), compared with the current LBA 0 boot sector.</p></div><span id="snapshotBootBadge" class="badge">SNAPSHOT</span></div>
+            <div id="snapshotBootBody"></div>
           </div>
         </section>
       </div>
@@ -745,6 +795,7 @@ th.sortable .sort-ind{display:inline-block;min-width:10px;margin-left:4px;font-s
                 <!-- View Mode Toggle -->
                 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
                   <label class="del-toggle hidden" id="showDeletedWrap"><input type="checkbox" id="showDeleted" checked><span id="showDeletedLabel">Show deleted</span></label>
+                  <label class="del-toggle hidden" id="showUnmappedRecWrap" title="Show files recovered from unallocated space (FRECOVER snapshots and signature carving)"><input type="checkbox" id="showUnmappedRec" checked><span id="showUnmappedRecLabel">Show unmapped recovered</span></label>
                   <div class="view-mode-toggle" id="viewModeToggle">
                     <button type="button" class="active" data-mode="folder">Folder View</button>
                     <button type="button" data-mode="flat">Flat List View</button>
@@ -9684,13 +9735,14 @@ function pictDecode(d){
 }
 
 function ilbmDecode(d){
-  const form=ascii(d,8,4);let p=12,bm=null,cmap=null,camg=0,body=null;
+  const form=ascii(d,8,4);let p=12,bm=null,cmap=null,camg=0,body=null,hasDppv=false;
   const end=Math.min(d.length,8+b32(d,4));
   while(p+8<=end){
     const id=ascii(d,p,4),len=b32(d,p+4),s=p+8;
     if(id==='BMHD'&&len>=20)bm={w:b16(d,s),h:b16(d,s+2),np:d[s+8],mask:d[s+9],comp:d[s+10],tr:b16(d,s+12)};
     else if(id==='CMAP')cmap=d.subarray(s,s+len);
     else if(id==='CAMG')camg=b32(d,s);
+    else if(id==='DPPV')hasDppv=true;
     else if(id==='BODY'){body=d.subarray(s,Math.min(d.length,s+len));break}
     p=s+len+(len&1);
   }
@@ -9736,12 +9788,12 @@ function ilbmDecode(d){
       else if(pal)c=pal[idx]||[0,0,0];
       else{const v=np>=8?idx:Math.round(idx*255/((1<<np)-1));c=[v,v,v]}
       put(o,k,c[0],c[1],c[2]);
-      if(mask===2&&idx===tr)o.rgba[k*4+3]=0;
-      if(mask===1&&!pbm){if(!(data[rowBase+np*rb+(x>>3)]&(0x80>>(x&7))))o.rgba[k*4+3]=0}
+      if(mask===2&&idx===tr&&!hasDppv)o.rgba[k*4+3]=0;
+      if(mask===1&&!pbm&&!hasDppv){if(!(data[rowBase+np*rb+(x>>3)]&(0x80>>(x&7))))o.rgba[k*4+3]=0}
     }
   }
   delete o._hc;
-  o.note='IFF '+(pbm?'PBM':'ILBM')+' · '+w+'×'+h+' · '+mode+(comp===1?' · ByteRun1':'')+(mask?' · '+(mask===1?'mask plane':'transparent colour'):'')+(short?' · data truncated, remaining rows blank':'');
+  o.note='IFF '+(pbm?'PBM':'ILBM')+' · '+w+'×'+h+' · '+mode+(comp===1?' · ByteRun1':'')+(mask?' · '+(mask===1?(hasDppv?'DPaint stencil plane':'mask plane'):'transparent colour'):'')+(short?' · data truncated, remaining rows blank':'');
   return o;
 }
 
@@ -10981,7 +11033,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.12'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.13'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -11464,6 +11516,12 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
       if(rs==='full')reasons.push('This is a deleted entry; all referenced clusters are still free, so recovery is only likely, not guaranteed.');
       else reasons.push('This is a deleted entry and its recovery is '+(rs||'uncertain')+'; the bytes may belong partly or entirely to other data.');
     }
+    if(file.unmapped){
+      if(file.recStatus==='intact')reasons.push('Recovered from unallocated space via '+(file.recSource||'snapshot')+'; all clusters are still unallocated.');
+      else if(file.recStatus==='partial')reasons.push('Partially recovered from unallocated space; overwritten clusters are zero-filled.');
+      else if(file.recStatus==='overwritten')reasons.push('Directory entry preserved in '+(file.recSource||'snapshot')+', but all original clusters were overwritten by newer files.');
+      else reasons.push('Carved from unallocated space by file signature; exact original length and boundaries are best-effort.');
+    }
     if(owners&&bad&&bad.size){
       for(const [lba,own] of owners)if(bad.has(lba)&&own.some(o=>o&&o.f===file))badLbas.push(lba);
       if(badLbas.length)reasons.push(fmt(badLbas.length)+' bad or unreadable sector'+(badLbas.length===1?'':'s')+' overlap this file.');
@@ -11476,7 +11534,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     const joined=reasons.join(' ');
     let state='good';
     if(file.unsupported||badLbas.length||st|| (note&&VALIDITY_BAD_RE.test(note)))state='bad';
-    else if(file.deleted||file.warn|| (note&&VALIDITY_QUESTION_RE.test(note)))state='questionable';
+    else if(file.deleted||file.unmapped||file.warn|| (note&&VALIDITY_QUESTION_RE.test(note)))state='questionable';
     const label=VALIDITY_LABEL[state];
     const noteText=label+': '+(joined||'no known bad-sector overlap or file-structure problem was found.');
     return {state,label,reasons,badLbas,note:noteText};
@@ -11546,6 +11604,321 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
       if(r&&r.start+r.count===lba&&r.del===s.del&&r.file===s.file)r.count++;else runs.push({start:lba,count:1,del:s.del,file:s.file,cluster:s.cluster});
     }
     return {sectors,runs,bps,delSectors,otherSectors:sectors.size-delSectors};
+  }
+  /* Recover intact/partial files from unallocated FAT clusters (FRECOVER/MIRROR snapshots + signature carving) */
+  function recoverUnmappedFiles(d,entries){
+    const scan=unmappedScan(d,entries);
+    if(!scan||!scan.sectors.size)return [];
+    const bps=d.bps,spc=d.spc,clusBytes=bps*spc,maxClus=d.clusters+2,dataStartByte=d.dataStart*bps;
+    const clusOff=c=>dataStartByte+(c-2)*clusBytes;
+    const liveClus=new Set();
+    for(const f of entries){if(!f.deleted&&f.chain)for(const c of f.chain)liveClus.add(c)}
+    if(d.fat32&&d.rootCluster){try{for(const c of readChainSafe(d.rootCluster,d.fatType,bps,d.sectorsPerFat,d.dataStart))liveClus.add(c)}catch(_){}}
+    const unmClus=new Set();
+    for(const s of scan.sectors.values())unmClus.add(s.cluster);
+    const readFat12=(fat,c)=>{const o=(c*3)>>1;if(o+1>=fat.length)return 0xfff;const v=fat[o]|(fat[o+1]<<8);return (c&1)?(v>>4):(v&0x0fff)};
+    const readFat16=(fat,c)=>{const o=c*2;return o+1<fat.length?(fat[o]|(fat[o+1]<<8)):0xffff};
+    const decodeFatDT=(dt,tm)=>{
+      if(!dt)return '';
+      const y=((dt>>9)&0x7f)+1980,m=(dt>>5)&0x0f,dy=dt&0x1f,h=(tm>>11)&0x1f,mi=(tm>>5)&0x3f;
+      if(m<1||m>12||dy<1||dy>31)return '';
+      const p2=n=>String(n).padStart(2,'0');
+      return y+'-'+p2(m)+'-'+p2(dy)+' '+p2(h)+':'+p2(mi);
+    };
+    const makeClusReader=(chain,size)=>limit=>{
+      const wanted=Math.min(size,limit===undefined?size:Math.max(0,limit));
+      const out=new Uint8Array(wanted);let w=0;
+      for(const c of chain){
+        if(w>=wanted)break;
+        const take=Math.min(clusBytes,wanted-w),off=clusOff(c);
+        if(!liveClus.has(c)&&off>=0&&off+take<=bytes.length)out.set(bytes.subarray(off,off+take),w);
+        w+=take;
+      }
+      return out;
+    };
+    const recovered=[],claimedClus=new Set();
+    const ROOT_DIR='[Unmapped Recovered]';
+    const ensureDir=(path,name,note)=>{
+      if(!recovered.some(x=>x.directory&&x.path===path)){
+        recovered.push({name,path,directory:true,unmapped:true,size:0,modified:'',kind:'Recovered folder',cluster:0,chain:[],note:note||''});
+      }
+    };
+    const sortedUnm=[...unmClus].sort((a,b)=>a-b);
+
+    /* Pass 1: DOS unformat snapshots in unallocated space (FRECOVER.DAT, MIRROR.FIL, IMAGE.DAT) */
+    d.unformatSnapshots=[];
+    const snapNames=new Set();
+    const isPlausibleBoot=bo=>{
+      if(bo<0||bo+512>bytes.length)return false;
+      const j=bytes[bo];
+      if(j!==0xeb&&j!==0xe9&&j!==0x60)return false;
+      const sbps=bytes[bo+11]|(bytes[bo+12]<<8),sspc=bytes[bo+13],snf=bytes[bo+16],smed=bytes[bo+21];
+      if(sbps!==bps||!sspc||(sspc&(sspc-1))||snf<1||snf>2||(smed&0xf0)!==0xf0)return false;
+      return true;
+    };
+    const extractBootInfo=(kind,hdrOff,bootOff,fatOff,rootOff)=>{
+      if(!isPlausibleBoot(bootOff))return null;
+      const b=bytes.subarray(bootOff,bootOff+512);
+      const oem=String.fromCharCode(...b.subarray(3,11)).replace(/[\x00-\x1f\x7f-\xff]/g,' ');
+      const strs=[];let i=0;
+      while(i<510){
+        if(b[i]<32||b[i]>126){i++;continue}
+        const s0=i;while(i<510&&b[i]>=32&&b[i]<=126)i++;
+        const t=String.fromCharCode(...b.subarray(s0,i)).trim();
+        if(t.length>=4)strs.push({off:s0,text:t});
+      }
+      return {
+        kind,
+        headerLba:Math.floor(hdrOff/bps),
+        bootLba:Math.floor(bootOff/bps),
+        fatLba:Math.floor(fatOff/bps),
+        rootLba:Math.floor(rootOff/bps),
+        oem,
+        sigOk:b[510]===0x55&&b[511]===0xaa,
+        bps:b[11]|(b[12]<<8),
+        spc:b[13],
+        reserved:b[14]|(b[15]<<8),
+        fats:b[16],
+        rootEntries:b[17]|(b[18]<<8),
+        totalSectors:(b[19]|(b[20]<<8))||((b[32]|(b[33]<<8)|(b[34]<<16)|(b[35]<<24))>>>0),
+        media:b[21],
+        spf:b[22]|(b[23]<<8),
+        spt:b[24]|(b[25]<<8),
+        heads:b[26]|(b[27]<<8),
+        strings:strs
+      };
+    };
+    const seenSnapOffs=new Set();
+    for(const c of sortedUnm){
+      const off=clusOff(c);
+      if(off+bps*3>bytes.length||seenSnapOffs.has(off))continue;
+      const sig8=String.fromCharCode(bytes[off],bytes[off+1],bytes[off+2],bytes[off+3],bytes[off+4],bytes[off+5],bytes[off+6],bytes[off+7]);
+      const hdrTxt=String.fromCharCode(...bytes.subarray(off,Math.min(bytes.length,off+64)));
+      const fatLen=d.sectorsPerFat*bps;
+      let snapKind='',bootOff=-1,fatOff=-1;
+      if(sig8==='PNCIHIBK'){
+        snapKind='FRECOVER';
+        bootOff=off+bps;
+        if(off+0x0400+fatLen+32<=bytes.length&&bytes[off+0x0400+1]===0xff&&bytes[off+0x0400+2]===0xff)fatOff=off+0x0400;
+        else{
+          for(let probe=off+bps;probe<=off+0x800&&probe+fatLen+32<=bytes.length;probe+=bps){
+            if(bytes[probe+1]===0xff&&bytes[probe+2]===0xff&&(bytes[probe]&0xf0)===0xf0){fatOff=probe;break}
+          }
+        }
+      }else if(hdrTxt.indexOf('AMSES')>=0||hdrTxt.indexOf('MIRORSAV')>=0||hdrTxt.indexOf('MIRROR')>=0){
+        snapKind='MIRROR';
+        for(let probe=off+bps;probe<=off+0x1000&&probe+512<=bytes.length;probe+=bps){
+          if(bootOff<0&&isPlausibleBoot(probe)){bootOff=probe;continue}
+          if(fatOff<0&&probe+fatLen+32<=bytes.length&&bytes[probe+1]===0xff&&bytes[probe+2]===0xff&&(bytes[probe]&0xf0)===0xf0){fatOff=probe;break}
+        }
+      }else if(hdrTxt.indexOf('NORTON')>=0||hdrTxt.indexOf('IMAGE.DAT')>=0||isPlausibleBoot(off)){
+        const tryBoot=isPlausibleBoot(off)?off:(isPlausibleBoot(off+bps)?off+bps:-1);
+        if(tryBoot>=0&&tryBoot+bps+fatLen+32<=bytes.length){
+          const candFat=tryBoot+bps;
+          if(bytes[candFat+1]===0xff&&bytes[candFat+2]===0xff&&(bytes[candFat]&0xf0)===0xf0){
+            snapKind=hdrTxt.indexOf('NORTON')>=0||hdrTxt.indexOf('IMAGE')>=0?'IMAGE.DAT':'BOOT_SNAPSHOT';
+            bootOff=tryBoot;fatOff=candFat;
+          }
+        }
+      }
+      if(!snapKind||fatOff<0)continue;
+      const rootOff=fatOff+fatLen;
+      if(rootOff+32>bytes.length)continue;
+      seenSnapOffs.add(off);
+      if(bootOff>=0)seenSnapOffs.add(bootOff);
+      const bInfo=extractBootInfo(snapKind,off,bootOff,fatOff,rootOff);
+      if(bInfo)d.unformatSnapshots.push(bInfo);
+      const oldFat=bytes.subarray(fatOff,fatOff+fatLen);
+      const is12=d.fatType==='FAT12',eofMark=is12?0xff8:0xfff8;
+      const maxRootBytes=Math.min((d.rootEntries||112)*32,bytes.length-rootOff);
+      ensureDir(ROOT_DIR,ROOT_DIR,'Files recovered from unallocated FAT clusters');
+      const snapDir=ROOT_DIR+'/'+snapKind;
+      ensureDir(snapDir,snapKind,'Recovered via saved FAT & root directory snapshot ('+snapKind+')');
+      for(let p=0;p+32<=maxRootBytes;p+=32){
+        const e=bytes.subarray(rootOff+p,rootOff+p+32);
+        if(e[0]===0x00||e[0]===0xe5)continue;
+        const attr=e[11];
+        if((attr&0x08)||attr===0xf6||e[0]<0x20||e[0]>0x7e)continue;
+        const base=String.fromCharCode(...e.subarray(0,8)).replace(/\s+$/,'');
+        const ext=String.fromCharCode(...e.subarray(8,11)).replace(/\s+$/,'');
+        if(!base||/[\x00-\x1f\x7f]/.test(base+ext))continue;
+        const fname=ext?(base+'.'+ext):base;
+        const tm=e[22]|(e[23]<<8),dt=e[24]|(e[25]<<8),startClus=e[26]|(e[27]<<8);
+        const fileSize=(e[28]|(e[29]<<8)|(e[30]<<16)|(e[31]<<24))>>>0;
+        if(startClus<2||startClus>=maxClus||fileSize===0||fileSize>bytes.length)continue;
+        const chain=[],seen=new Set();
+        let cur=startClus;
+        while(cur>=2&&cur<eofMark&&cur<maxClus&&!seen.has(cur)&&chain.length<4096){
+          seen.add(cur);chain.push(cur);
+          cur=is12?readFat12(oldFat,cur):readFat16(oldFat,cur);
+        }
+        if(!chain.length)continue;
+        const surviving=chain.filter(cl=>!liveClus.has(cl));
+        if(!surviving.length)continue;
+        const intact=surviving.length===chain.length;
+        for(const cl of surviving)claimedClus.add(cl);
+        let uniqName=fname,nDup=1;
+        while(snapNames.has(uniqName.toUpperCase()))uniqName=ext?(base+'_'+(++nDup)+'.'+ext):(base+'_'+(++nDup));
+        snapNames.add(uniqName.toUpperCase());
+        const mod=decodeFatDT(dt,tm);
+        recovered.push({
+          name:uniqName,path:snapDir+'/'+uniqName,size:fileSize,directory:false,deleted:false,unmapped:true,
+          recStatus:intact?'intact':'partial',recSource:snapKind,attr,modified:mod,cluster:surviving[0],
+          chain:surviving,origChainLen:chain.length,
+          kind:intact?'Recovered ('+snapKind+' · intact)':'Recovered ('+snapKind+' · '+surviving.length+'/'+chain.length+' clusters)',
+          reader:makeClusReader(chain,fileSize),
+          note:intact
+            ?'Recovered intact from unallocated clusters ('+chain[0]+(chain.length>1?'–'+chain[chain.length-1]:'')+') via saved '+snapKind+' FAT snapshot.'
+            :'Partial recovery via '+snapKind+' snapshot: '+surviving.length+' of '+chain.length+' clusters survive; overwritten clusters are zero-filled.'
+        });
+      }
+      for(let k=0;k<6&&unmClus.has(c+k);k++)claimedClus.add(c+k);
+
+      /* Pass 1b: Deleted (0xE5) entries preserved inside the FRECOVER root directory (contiguous recovery) */
+      const delSnapNames=new Set();
+      const delSnapDir=ROOT_DIR+'/'+snapKind+' (Deleted)';
+      const makeDelReader=(chain,survSet,size)=>limit=>{
+        const wanted=Math.min(size,limit===undefined?size:Math.max(0,limit));
+        const out=new Uint8Array(wanted);let w=0;
+        for(const cl of chain){
+          if(w>=wanted)break;
+          const take=Math.min(clusBytes,wanted-w),co=clusOff(cl);
+          if(survSet.has(cl)&&co>=0&&co+take<=bytes.length)out.set(bytes.subarray(co,co+take),w);
+          w+=take;
+        }
+        return out;
+      };
+      for(let p=0;p+32<=maxRootBytes;p+=32){
+        const e=bytes.subarray(rootOff+p,rootOff+p+32);
+        if(e[0]!==0xe5)continue;
+        const attr=e[11];
+        if(attr===0x0f||(attr&0x08)||(attr&0x10)||attr===0xf6)continue;
+        let okChars=true;
+        for(let q=1;q<11;q++){if(e[q]<0x20||e[q]>0x7e){okChars=false;break}}
+        if(!okChars)continue;
+        const rest=String.fromCharCode(...e.subarray(1,8)).replace(/\s+$/,'');
+        const ext=String.fromCharCode(...e.subarray(8,11)).replace(/\s+$/,'');
+        if(!rest)continue;
+        const base='?'+rest;
+        const fname=ext?(base+'.'+ext):base;
+        const tm=e[22]|(e[23]<<8),dt=e[24]|(e[25]<<8),startClus=e[26]|(e[27]<<8);
+        const fileSize=(e[28]|(e[29]<<8)|(e[30]<<16)|(e[31]<<24))>>>0;
+        if(startClus<2||startClus>=maxClus||fileSize===0||fileSize>bytes.length)continue;
+        const need=Math.min(4096,Math.ceil(fileSize/clusBytes));
+        const chain=[];
+        for(let k=0;k<need&&startClus+k<maxClus;k++)chain.push(startClus+k);
+        if(!chain.length)continue;
+        const surviving=chain.filter(cl=>!liveClus.has(cl)&&!claimedClus.has(cl));
+        const overwritten=!surviving.length;
+        const survSet=new Set(surviving);
+        const intact=!overwritten&&surviving.length===chain.length;
+        for(const cl of surviving)claimedClus.add(cl);
+        ensureDir(delSnapDir,snapKind+' (Deleted)','Deleted (0xE5) entries preserved in the saved '+snapKind+' root directory (surviving files reconstructed contiguously; overwritten entries listed for forensic catalog)');
+        let uniqName=fname,nDup=1;
+        while(delSnapNames.has(uniqName.toUpperCase()))uniqName=ext?(base+'_'+(++nDup)+'.'+ext):(base+'_'+(++nDup));
+        delSnapNames.add(uniqName.toUpperCase());
+        const mod=decodeFatDT(dt,tm);
+        const clusSpan=chain[0]+(chain.length>1?'–'+chain[chain.length-1]:'');
+        recovered.push({
+          name:uniqName,path:delSnapDir+'/'+uniqName,size:fileSize,directory:false,deleted:false,unmapped:true,
+          recStatus:overwritten?'overwritten':intact?'intact':'partial',recSource:snapKind+' (Deleted)',attr,modified:mod,
+          cluster:overwritten?startClus:surviving[0],
+          chain:surviving,origChainLen:chain.length,
+          kind:overwritten
+            ?'Catalog only ('+snapKind+' deleted · overwritten)'
+            :intact?'Recovered ('+snapKind+' deleted · intact)'
+            :'Recovered ('+snapKind+' deleted · '+surviving.length+'/'+chain.length+' clusters)',
+          reader:overwritten?(()=>new Uint8Array(0)):makeDelReader(chain,survSet,fileSize),
+          note:overwritten
+            ?'Deleted (0xE5) directory entry preserved in '+snapKind+' snapshot, but all '+chain.length+' original cluster(s) ('+clusSpan+') were overwritten by newer files; listed for forensic reference only.'
+            :intact
+            ?'Recovered contiguously from unallocated clusters ('+clusSpan+') via a deleted (0xE5) entry in the saved '+snapKind+' root directory.'
+            :'Partial contiguous recovery from a deleted (0xE5) '+snapKind+' entry: '+surviving.length+' of '+chain.length+' clusters survive; overwritten clusters are zero-filled.'
+        });
+      }
+    }
+
+    /* Pass 2: Signature carving on remaining unclaimed unmapped clusters */
+    const u32be=o=>((bytes[o]<<24)|(bytes[o+1]<<16)|(bytes[o+2]<<8)|bytes[o+3])>>>0;
+    const u16le=o=>bytes[o]|(bytes[o+1]<<8);
+    const str4=o=>String.fromCharCode(bytes[o],bytes[o+1],bytes[o+2],bytes[o+3]);
+    const remaining=sortedUnm.filter(c=>!claimedClus.has(c));
+    const carvedSkip=new Set();
+    let carveIdx=0;
+    const isTextClus=off=>{
+      let pr=0,endPos=clusBytes;
+      for(let k=0;k<clusBytes;k++){
+        const b=bytes[off+k];
+        if(b===0||b===0x1a||b===0xf6){endPos=k;break}
+        if(b===9||b===10||b===13||(b>=32&&b<=126))pr++;
+      }
+      return {ok:endPos>=64&&pr/endPos>=0.9,len:endPos};
+    };
+    for(let i=0;i<remaining.length;i++){
+      const c=remaining[i];
+      if(carvedSkip.has(c))continue;
+      const off=clusOff(c);
+      if(off+16>bytes.length)continue;
+      let runLen=1;
+      while(i+runLen<remaining.length&&remaining[i+runLen]===c+runLen&&!carvedSkip.has(c+runLen))runLen++;
+      const maxBytes=runLen*clusBytes;
+      let ext=null,size=0,label='';
+      if(str4(off)==='FORM'){
+        const ft=str4(off+8);
+        if(/^(ILBM|PBM |8SVX|ANIM)$/.test(ft)){
+          const bodySz=u32be(off+4),declared=8+bodySz+(bodySz&1);
+          if(declared>=24&&declared<=maxBytes){ext=(ft==='ILBM'||ft==='PBM ')?'lbm':'iff';size=declared;label='IFF '+ft.trim()}
+        }
+      }else if(bytes[off]===0x89&&bytes[off+1]===0x50&&bytes[off+2]===0x4e&&bytes[off+3]===0x47&&bytes[off+4]===0x0d&&bytes[off+5]===0x0a&&bytes[off+6]===0x1a&&bytes[off+7]===0x0a){
+        ext='png';size=maxBytes;label='PNG image';
+      }else if(bytes[off]===0xff&&bytes[off+1]===0xd8&&bytes[off+2]===0xff){
+        ext='jpg';size=maxBytes;label='JPEG image';
+      }else if(str4(off)==='GIF8'&&(bytes[off+4]===0x37||bytes[off+4]===0x39)&&bytes[off+5]===0x61){
+        ext='gif';size=maxBytes;label='GIF image';
+      }else if(bytes[off]===0x42&&bytes[off+1]===0x4d){
+        const bf=(u16le(off+2)|(u16le(off+4)<<16))>>>0;
+        if(bf>=54&&bf<=maxBytes){ext='bmp';size=bf;label='BMP image'}
+      }else if(str4(off)==='MThd'&&u32be(off+4)===6){
+        ext='mid';size=maxBytes;label='MIDI sequence';
+      }else if(bytes[off]===0x50&&bytes[off+1]===0x4b&&bytes[off+2]===0x03&&bytes[off+3]===0x04){
+        ext='zip';size=maxBytes;label='ZIP archive';
+      }else if(str4(off)==='%PDF'){
+        ext='pdf';size=maxBytes;label='PDF document';
+      }else if(bytes[off]===0x4d&&bytes[off+1]===0x5a){
+        const cblp=u16le(off+2),cp=u16le(off+4),exeSz=cp?(cp*512-(cblp?512-cblp:0)):0;
+        if(exeSz>=64&&exeSz<=maxBytes){ext='exe';size=exeSz;label='DOS executable'}
+      }else{
+        const t0=isTextClus(off);
+        if(t0.ok){
+          let tot=t0.len;
+          if(t0.len===clusBytes){
+            for(let k=1;k<runLen;k++){
+              const tk=isTextClus(clusOff(c+k));
+              if(!tk.ok)break;
+              tot+=tk.len;
+              if(tk.len<clusBytes)break;
+            }
+          }
+          ext='txt';size=tot;label='Plain text';
+        }
+      }
+      if(ext&&size>0){
+        const needClus=Math.max(1,Math.ceil(size/clusBytes));
+        const chain=[];
+        for(let k=0;k<needClus;k++){chain.push(c+k);carvedSkip.add(c+k)}
+        ensureDir(ROOT_DIR,ROOT_DIR,'Files recovered from unallocated FAT clusters');
+        const carveDir=ROOT_DIR+'/Carved';
+        ensureDir(carveDir,'Carved','Files carved by signature from unclaimed unallocated clusters');
+        const fname='carved_'+String(++carveIdx).padStart(3,'0')+'_c'+c+'.'+ext;
+        recovered.push({
+          name:fname,path:carveDir+'/'+fname,size,directory:false,deleted:false,unmapped:true,
+          recStatus:'carved',recSource:'carved',attr:0,modified:'',cluster:c,chain,
+          kind:'Carved ('+label+')',reader:makeClusReader(chain,size),
+          note:'Carved from unallocated cluster '+c+' ('+needClus+' cluster'+(needClus===1?'':'s')+') by '+label+' signature.'
+        });
+      }
+    }
+    return recovered;
   }
   function usageStats(d,entries,live){
     const u={used:0,alloc:0,cap:0,unmapped:null,unmappedSectors:0,delRemnant:0};
@@ -16500,7 +16873,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     rows.innerHTML=chain.slice(0,maxRows).map((lba,index)=>{const ok=Number.isInteger(lba)&&lba>=0&&lba<disk.total&&(lba+1)*disk.bps<=bytes.length+disk.bps;let nz='\u2014',sb='\u2014';if(ok){const s=lba*disk.bps,e=Math.min(bytes.length,s+disk.bps);let c=0;for(let i=s;i<e;i++)if(bytes[i]!==0)c++;nz=fmt(c)+' / '+fmt(e-s);sb=fmt(e-s)}
       return '<tr class="chain-row'+(lba===selectedSector?' selected':'')+'"'+(ok?' tabindex="0" role="button" data-ufs-lba="'+lba+'"':'')+' data-glean-id="chain-sector-'+index+'"><td>'+fmt(index+1)+'</td><td>'+fmt(lba)+'</td><td>'+esc(ok?(locText(lba,disk)||'\u2014'):'outside image')+'</td><td>'+sb+'</td><td>'+nz+'</td></tr>'}).join('')+(chain.length>maxRows?'<tr><td colspan="5"><div class="empty">Showing the first '+fmt(maxRows)+' of '+fmt(chain.length)+' sectors.</div></td></tr>':'');
     return}
-  if(disk&&disk.fsType&&disk.fsType.startsWith('MAC_')){if(title)title.textContent='Macintosh allocation / extent inspector';if(helpText)helpText.textContent=file?'Selected Macintosh file allocation blocks and fork extents are shown below.':'Select an MFS/HFS file to inspect its data and resource-fork storage.';setHeaders(['Fork','Extent','LBA range','Allocation blocks','Stored bytes']);if(!file){badge.textContent=disk.fsType==='MAC_MFS'?'MFS':'HFS';summary.textContent='MFS uses linked allocation blocks; HFS stores file extents in the catalog and optional overflow tree.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a Macintosh file above to inspect its allocation map.</div></td></tr>';return}const entries=[];for(const forkName of ['data','resource']){const fork=file.macForks&&file.macForks[forkName];if(!fork||!fork.size)continue;if(fork.kind==='mfs'){fork.blocks.forEach((block,index)=>{const offset=fork.fs.allocStart*512+(block-2)*fork.fs.allocBlockSize,first=Math.floor(offset/512),last=Math.floor((offset+fork.fs.allocBlockSize-1)/512);entries.push({fork:forkName,index,first,last,blocks:1,bytes:fork.fs.allocBlockSize,id:'mfs-'+file.fileId+'-'+forkName+'-'+index})})}else (fork.extents||[]).forEach((extent,index)=>{const offset=fork.fs.allocBase+extent.start*fork.fs.allocBlockSize,first=Math.floor(offset/512),last=Math.floor((offset+extent.count*fork.fs.allocBlockSize-1)/512);entries.push({fork:forkName,index,first,last,blocks:extent.count,bytes:extent.count*fork.fs.allocBlockSize,id:'hfs-'+file.fileId+'-'+forkName+'-'+index})})}badge.textContent='file '+fmt(file.fileId||0);summary.textContent=file.path+' · data fork '+sizeFmt(file.size)+' · resource fork '+sizeFmt(file.resourceSize||0)+' · '+fmt(entries.length)+' allocation extents';rows.innerHTML=entries.length?entries.map(x=>'<tr class="chain-row" tabindex="0" data-glean-id="mac-extent-'+x.id+'"><td>'+(x.fork==='data'?'Data':'Resource')+'</td><td>'+fmt(x.index+1)+'</td><td>'+fmt(x.first)+(x.last===x.first?'':'–'+fmt(x.last))+'</td><td>'+fmt(x.blocks)+'</td><td>'+sizeFmt(x.bytes)+'</td></tr>').join(''):'<tr><td colspan="5"><div class="empty">This file has no allocated fork extents.</div></td></tr>';return}if(disk&&disk.fsType==='NEXTSTEP_UFS1'){if(title)title.textContent='UFS1 inode / data-extent inspector';if(helpText)helpText.textContent=file?'The selected inode and its data extents are shown below. Select an allocated extent to inspect its first sector.':'Select a file entry to inspect its inode and UFS1 data extents.';setHeaders(['Extent','Logical block','Data LBA range','Image offset','Bytes / allocation']);if(!file){badge.textContent='UFS1';summary.textContent='NeXTSTEP UFS1 stores file metadata in inodes and maps file data through inode extents.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file entry above to inspect its UFS1 inode and data extents.</div></td></tr>';return}const inodeOffset=ufsInodeOffset(disk.ufs,file.inode),segments=Array.isArray(file.ufsSegments)?file.ufsSegments:(file.ufsSegments=ufsFileSegments(disk.ufs,file.inode,file.size)),mode=inodeOffset>=0?ufsRead16(disk.ufs,inodeOffset):null,links=inodeOffset>=0?ufsRead16(disk.ufs,inodeOffset+2):null,offsetLabel=inodeOffset>=0?'0x'+inodeOffset.toString(16).toUpperCase().padStart(8,'0'):'unavailable';badge.textContent='inode '+fmt(file.inode);summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(file.size))+' · inode '+fmt(file.inode)+' at image offset '+offsetLabel+(mode===null?'':' · mode 0x'+mode.toString(16).toUpperCase().padStart(4,'0'))+(links===null?'':' · links '+fmt(links))+' · '+fmt(segments.length)+' data extents';if(!segments.length){rows.innerHTML='<tr><td colspan="5"><div class="empty">This inode has no data extents to display.</div></td></tr>';return}rows.innerHTML=segments.map((segment,index)=>{const first=segment.zero?null:Math.floor(segment.offset/disk.bps),last=segment.zero?null:Math.floor((segment.offset+segment.length-1)/disk.bps),lba=segment.zero?'—':fmt(first)+(last===first?'':'–'+fmt(last)),rawOffset=segment.zero?'—':'0x'+segment.offset.toString(16).toUpperCase().padStart(8,'0'),rowId='ufs-inode-'+file.inode+'-block-'+index;return '<tr class="chain-row'+(first===selectedSector?' selected':'')+'"'+(segment.zero?'':' tabindex="0" role="button" data-ufs-lba="'+first+'"')+' data-glean-id="'+rowId+'"><td>'+fmt(index+1)+'</td><td>'+fmt(index)+'</td><td>'+lba+'</td><td>'+rawOffset+'</td><td>'+fmt(segment.length)+' · '+(segment.zero?'Sparse / zero-filled':'Allocated data')+'</td></tr>'}).join('');return}if(disk&&disk.fsType==='SUN_TAR'){if(title)title.textContent='SunOS TAR extent inspector';if(helpText)helpText.textContent='Selected file archive extent shown below.';setHeaders(['Sector','Length','Offset','Archive Mode','Allocation']);if(!file){badge.textContent='TAR';summary.textContent='TAR archives store contiguous file blocks starting after each 512-byte header.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file above to inspect its TAR archive extent.</div></td></tr>';return}const chain=file.chain||[];badge.textContent='TAR Entry';summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(file.size))+' · '+chain.length+' archive sectors';rows.innerHTML=`<tr class="chain-row selected"><td>1</td><td>${fmt(file.cluster)}</td><td>0x${(file.tarOffset||0).toString(16).toUpperCase()}</td><td>Sequential TAR</td><td>${sizeFmt(file.size)}</td></tr>`;return;}if(title)title.textContent='Cluster-chain explorer';if(helpText)helpText.textContent='Choose a directory entry to inspect its FAT chain. Select a row to highlight that cluster and inspect its first sector.';setHeaders(['Step','Cluster','Data T/H/S range','FAT link','Raw non-zero bytes']);if(!disk||!disk.valid){badge.textContent='FAT unavailable';summary.textContent='A valid FAT boot parameter block is required to follow cluster chains.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Cluster-chain exploration is unavailable for this image.</div></td></tr>';return}if(!file){badge.textContent='No file selected';summary.textContent='FAT links are shown alongside byte counts read directly from the selected cluster’s raw image bytes.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file or directory above to explore its cluster chain.</div></td></tr>';return}const chain=Array.isArray(file.chain)?file.chain:[],clusterBytes=disk.bps*disk.spc,expected=file.directory?'directory':fmt(Math.ceil((Number(file.size)||0)/clusterBytes))+' clusters by file size';badge.textContent=fmt(chain.length)+' cluster'+(chain.length===1?'':'s');summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(Number(file.size)||0))+' · '+fmt(chain.length)+' clusters in chain · '+expected+' · '+fmt(clusterBytes)+' bytes per cluster';if(!chain.length){rows.innerHTML='<tr><td colspan="5"><div class="empty">This entry has no readable starting cluster.</div></td></tr>';return}const chainSet=new Set(chain),maxRows=5000,shown=chain.slice(0,maxRows);rows.innerHTML=shown.map((cluster,index)=>{const first=clusterSector(cluster),last=first+disk.spc-1,raw=clusterRawStats(cluster),next=index+1<chain.length?chain[index+1]:null,link=file.deleted?(fatValue(cluster)===0?'Free (deleted; assumed contiguous)':'Reallocated (FAT entry '+fmt(fatValue(cluster))+')'):describeFatLink(cluster,next,chainSet);const pFirst=geometryForLba(first,disk), pLast=geometryForLba(last,disk);const rangeStr=(pFirst?`T${pFirst.cylinder} H${pFirst.head} S${pFirst.sector}`:fmt(first)) + (last===first?'':' – '+(pLast?`T${pLast.cylinder} H${pLast.head} S${pLast.sector}`:fmt(last)));return '<tr class="chain-row'+(cluster===selectedCluster?' selected':'')+'" tabindex="0" aria-selected="'+(cluster===selectedCluster)+'" data-chain-cluster="'+cluster+'" data-glean-id="cluster-chain-entry-'+cluster+'"><td>'+fmt(index+1)+'</td><td>'+fmt(cluster)+'</td><td>'+rangeStr+'</td><td>'+esc(link)+'</td><td>'+fmt(raw.nonzero)+' / '+fmt(raw.total)+' ('+raw.percent+'%)</td></tr>'}).join('')+(chain.length>maxRows?'<tr><td colspan="5"><div class="empty">Showing the first '+fmt(maxRows)+' of '+fmt(chain.length)+' clusters for browser performance.</div></td></tr>':'')}
+  if(disk&&disk.fsType&&disk.fsType.startsWith('MAC_')){if(title)title.textContent='Macintosh allocation / extent inspector';if(helpText)helpText.textContent=file?'Selected Macintosh file allocation blocks and fork extents are shown below.':'Select an MFS/HFS file to inspect its data and resource-fork storage.';setHeaders(['Fork','Extent','LBA range','Allocation blocks','Stored bytes']);if(!file){badge.textContent=disk.fsType==='MAC_MFS'?'MFS':'HFS';summary.textContent='MFS uses linked allocation blocks; HFS stores file extents in the catalog and optional overflow tree.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a Macintosh file above to inspect its allocation map.</div></td></tr>';return}const entries=[];for(const forkName of ['data','resource']){const fork=file.macForks&&file.macForks[forkName];if(!fork||!fork.size)continue;if(fork.kind==='mfs'){fork.blocks.forEach((block,index)=>{const offset=fork.fs.allocStart*512+(block-2)*fork.fs.allocBlockSize,first=Math.floor(offset/512),last=Math.floor((offset+fork.fs.allocBlockSize-1)/512);entries.push({fork:forkName,index,first,last,blocks:1,bytes:fork.fs.allocBlockSize,id:'mfs-'+file.fileId+'-'+forkName+'-'+index})})}else (fork.extents||[]).forEach((extent,index)=>{const offset=fork.fs.allocBase+extent.start*fork.fs.allocBlockSize,first=Math.floor(offset/512),last=Math.floor((offset+extent.count*fork.fs.allocBlockSize-1)/512);entries.push({fork:forkName,index,first,last,blocks:extent.count,bytes:extent.count*fork.fs.allocBlockSize,id:'hfs-'+file.fileId+'-'+forkName+'-'+index})})}badge.textContent='file '+fmt(file.fileId||0);summary.textContent=file.path+' · data fork '+sizeFmt(file.size)+' · resource fork '+sizeFmt(file.resourceSize||0)+' · '+fmt(entries.length)+' allocation extents';rows.innerHTML=entries.length?entries.map(x=>'<tr class="chain-row" tabindex="0" data-glean-id="mac-extent-'+x.id+'"><td>'+(x.fork==='data'?'Data':'Resource')+'</td><td>'+fmt(x.index+1)+'</td><td>'+fmt(x.first)+(x.last===x.first?'':'–'+fmt(x.last))+'</td><td>'+fmt(x.blocks)+'</td><td>'+sizeFmt(x.bytes)+'</td></tr>').join(''):'<tr><td colspan="5"><div class="empty">This file has no allocated fork extents.</div></td></tr>';return}if(disk&&disk.fsType==='NEXTSTEP_UFS1'){if(title)title.textContent='UFS1 inode / data-extent inspector';if(helpText)helpText.textContent=file?'The selected inode and its data extents are shown below. Select an allocated extent to inspect its first sector.':'Select a file entry to inspect its inode and UFS1 data extents.';setHeaders(['Extent','Logical block','Data LBA range','Image offset','Bytes / allocation']);if(!file){badge.textContent='UFS1';summary.textContent='NeXTSTEP UFS1 stores file metadata in inodes and maps file data through inode extents.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file entry above to inspect its UFS1 inode and data extents.</div></td></tr>';return}const inodeOffset=ufsInodeOffset(disk.ufs,file.inode),segments=Array.isArray(file.ufsSegments)?file.ufsSegments:(file.ufsSegments=ufsFileSegments(disk.ufs,file.inode,file.size)),mode=inodeOffset>=0?ufsRead16(disk.ufs,inodeOffset):null,links=inodeOffset>=0?ufsRead16(disk.ufs,inodeOffset+2):null,offsetLabel=inodeOffset>=0?'0x'+inodeOffset.toString(16).toUpperCase().padStart(8,'0'):'unavailable';badge.textContent='inode '+fmt(file.inode);summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(file.size))+' · inode '+fmt(file.inode)+' at image offset '+offsetLabel+(mode===null?'':' · mode 0x'+mode.toString(16).toUpperCase().padStart(4,'0'))+(links===null?'':' · links '+fmt(links))+' · '+fmt(segments.length)+' data extents';if(!segments.length){rows.innerHTML='<tr><td colspan="5"><div class="empty">This inode has no data extents to display.</div></td></tr>';return}rows.innerHTML=segments.map((segment,index)=>{const first=segment.zero?null:Math.floor(segment.offset/disk.bps),last=segment.zero?null:Math.floor((segment.offset+segment.length-1)/disk.bps),lba=segment.zero?'—':fmt(first)+(last===first?'':'–'+fmt(last)),rawOffset=segment.zero?'—':'0x'+segment.offset.toString(16).toUpperCase().padStart(8,'0'),rowId='ufs-inode-'+file.inode+'-block-'+index;return '<tr class="chain-row'+(first===selectedSector?' selected':'')+'"'+(segment.zero?'':' tabindex="0" role="button" data-ufs-lba="'+first+'"')+' data-glean-id="'+rowId+'"><td>'+fmt(index+1)+'</td><td>'+fmt(index)+'</td><td>'+lba+'</td><td>'+rawOffset+'</td><td>'+fmt(segment.length)+' · '+(segment.zero?'Sparse / zero-filled':'Allocated data')+'</td></tr>'}).join('');return}if(disk&&disk.fsType==='SUN_TAR'){if(title)title.textContent='SunOS TAR extent inspector';if(helpText)helpText.textContent='Selected file archive extent shown below.';setHeaders(['Sector','Length','Offset','Archive Mode','Allocation']);if(!file){badge.textContent='TAR';summary.textContent='TAR archives store contiguous file blocks starting after each 512-byte header.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file above to inspect its TAR archive extent.</div></td></tr>';return}const chain=file.chain||[];badge.textContent='TAR Entry';summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(file.size))+' · '+chain.length+' archive sectors';rows.innerHTML=`<tr class="chain-row selected"><td>1</td><td>${fmt(file.cluster)}</td><td>0x${(file.tarOffset||0).toString(16).toUpperCase()}</td><td>Sequential TAR</td><td>${sizeFmt(file.size)}</td></tr>`;return;}if(title)title.textContent='Cluster-chain explorer';if(helpText)helpText.textContent='Choose a directory entry to inspect its FAT chain. Select a row to highlight that cluster and inspect its first sector.';setHeaders(['Step','Cluster','Data T/H/S range','FAT link','Raw non-zero bytes']);if(!disk||!disk.valid){badge.textContent='FAT unavailable';summary.textContent='A valid FAT boot parameter block is required to follow cluster chains.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Cluster-chain exploration is unavailable for this image.</div></td></tr>';return}if(!file){badge.textContent='No file selected';summary.textContent='FAT links are shown alongside byte counts read directly from the selected cluster’s raw image bytes.';rows.innerHTML='<tr><td colspan="5"><div class="empty">Select a file or directory above to explore its cluster chain.</div></td></tr>';return}const chain=Array.isArray(file.chain)?file.chain:[],clusterBytes=disk.bps*disk.spc,expected=file.directory?'directory':fmt(Math.ceil((Number(file.size)||0)/clusterBytes))+' clusters by file size';badge.textContent=fmt(chain.length)+' cluster'+(chain.length===1?'':'s');summary.textContent=file.path+' · '+(file.directory?'Directory':sizeFmt(Number(file.size)||0))+' · '+fmt(chain.length)+' clusters in chain · '+expected+' · '+fmt(clusterBytes)+' bytes per cluster';if(!chain.length){rows.innerHTML='<tr><td colspan="5"><div class="empty">This entry has no readable starting cluster.</div></td></tr>';return}const chainSet=new Set(chain),maxRows=5000,shown=chain.slice(0,maxRows);rows.innerHTML=shown.map((cluster,index)=>{const first=clusterSector(cluster),last=first+disk.spc-1,raw=clusterRawStats(cluster),next=index+1<chain.length?chain[index+1]:null,link=file.deleted?(fatValue(cluster)===0?'Free (deleted; assumed contiguous)':'Reallocated (FAT entry '+fmt(fatValue(cluster))+')'):file.unmapped?(fatValue(cluster)===0?'Free (unmapped · '+(file.recSource||'recovered')+')':'Allocated (FAT entry '+fmt(fatValue(cluster))+')'):describeFatLink(cluster,next,chainSet);const pFirst=geometryForLba(first,disk), pLast=geometryForLba(last,disk);const rangeStr=(pFirst?`T${pFirst.cylinder} H${pFirst.head} S${pFirst.sector}`:fmt(first)) + (last===first?'':' – '+(pLast?`T${pLast.cylinder} H${pLast.head} S${pLast.sector}`:fmt(last)));return '<tr class="chain-row'+(cluster===selectedCluster?' selected':'')+'" tabindex="0" aria-selected="'+(cluster===selectedCluster)+'" data-chain-cluster="'+cluster+'" data-glean-id="cluster-chain-entry-'+cluster+'"><td>'+fmt(index+1)+'</td><td>'+fmt(cluster)+'</td><td>'+rangeStr+'</td><td>'+esc(link)+'</td><td>'+fmt(raw.nonzero)+' / '+fmt(raw.total)+' ('+raw.percent+'%)</td></tr>'}).join('')+(chain.length>maxRows?'<tr><td colspan="5"><div class="empty">Showing the first '+fmt(maxRows)+' of '+fmt(chain.length)+' clusters for browser performance.</div></td></tr>':'')}
   function selectCluster(cluster){if(!selectedFile||!disk||!disk.valid||!(selectedFile.chain||[]).includes(cluster))return;selectedCluster=cluster;selectedClusterSectors.clear();const first=clusterSector(cluster);for(let offset=0;offset<disk.spc;offset++){const lba=first+offset;if(lba<disk.total&&lba<Math.floor(bytes.length/disk.bps))selectedClusterSectors.add(lba)}document.querySelectorAll('.disk-sector[data-lba]').forEach(path=>path.classList.toggle('cluster-current',selectedClusterSectors.has(Number(path.dataset.lba))));document.querySelectorAll('.chain-row[data-chain-cluster]').forEach(row=>{const active=Number(row.dataset.chainCluster)===cluster;row.classList.toggle('selected',active);row.setAttribute('aria-selected',String(active))});showSector(first)}
   
   const TEXT_PREVIEW_LIMIT=262144, IMAGE_PREVIEW_LIMIT=33554432, ZIP_EXPORT_LIMIT=268435456;
@@ -16532,6 +16905,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   
   function setPreviewState(file,kind,note){
     if(file&&file.deleted)note=deletedNote(file)+(note?' '+note:'');
+    if(file&&file.unmapped&&file.note)note=file.note+(note?' · '+note:'');
     $('previewImage').classList.toggle('preview-hidden',kind!=='image');
     $('previewText').classList.toggle('preview-hidden',kind!=='text'&&kind!=='hex');
     $('previewAudio').classList.toggle('preview-hidden',kind!=='audio');
@@ -16545,7 +16919,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     $('previewModeToggle').classList.toggle('hidden', !file || file.directory || kind === 'none');
     $('previewEncBox').classList.add('hidden'); // shown again by renderDecodedText / hex view when the encoding applies
 
-    $('previewBadge').textContent=file?(file.archive?'Archive':file.directory?'Directory':(file.deleted?'Deleted file':(file.size===0?'Empty file':'Selected file'))):'No file selected';
+    $('previewBadge').textContent=file?(file.archive?'Archive':file.directory?(file.unmapped?'Recovered folder':'Directory'):file.unmapped?('Recovered ('+(file.recSource||'unmapped')+')'):(file.deleted?'Deleted file':(file.size===0?'Empty file':'Selected file'))):'No file selected';
     $('previewNote').textContent=note||'';
     $('previewMeta').textContent=file?(file.path+' · '+(file.directory?'directory':sizeFmt(file.size))):'Select a file entry to preview text, images, PDF, archives, executable headers, or retro audio formats.';
   }
@@ -16792,6 +17166,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     if(!file){ setPreviewState(null,'none',''); return; }
     if(file.archive){ setPreviewState(file,'none',archiveSummary(file)); return; }
     if(file.directory){ setPreviewState(file,'none','Preview and download are unavailable for directories.'); return; }
+    if(file.recStatus==='overwritten'){ $('downloadFile').disabled=true; setPreviewState(file,'none',file.note||'All original clusters were overwritten by newer files; no file data survives.'); return; }
     if(file.virtual){
       /* an entry inside an opened archive: unpack it on demand */
       if(file.unsupported){ $('downloadFile').disabled=true; setPreviewState(file,'none','This entry cannot be unpacked here: '+String(file.note).replace(/\.?\s*$/,'.')+' It is listed only.'); return; }
@@ -17057,7 +17432,19 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
      The browser works on a "browse list": the disk's own entries, plus (once an archive has been opened) the archive's
      contents as virtual entries. The archive's own entry is swapped for a folder-like copy; the disk entries are never changed. */
   const browseStates = new WeakMap();
-  const browseList = () => { if (!disk) return []; const st = browseStates.get(disk); return st ? st.list : (disk.fileEntries || []); };
+  function ensureBrowseState() {
+    if (!disk) return { list: [] };
+    let st = browseStates.get(disk);
+    if (!st) {
+      const base = (disk.fileEntries || []).slice();
+      let rec = [];
+      try { rec = recoverUnmappedFiles(disk, base); } catch (_) {}
+      st = { list: base.concat(rec) };
+      browseStates.set(disk, st);
+    }
+    return st;
+  }
+  const browseList = () => ensureBrowseState().list;
   async function entryBytes(f, limit) {
     const o = f.origin || f;
     if (typeof o.aread === 'function') return o.aread();
@@ -17076,7 +17463,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     return parts.map(p => p.replace(/[\u0000-\u001f]/g, '?'));
   }
   function mountArchive(file, listing) {
-    const st = browseStates.get(disk) || {list: (disk.fileEntries || []).slice()};
+    const st = ensureBrowseState();
     const list = st.list.slice(), idx = list.indexOf(file);
     if (idx < 0) {
       const at = st.list.findIndex(f => f.archive && f.origin === (file.origin || file));
@@ -17126,7 +17513,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
     if (!myDisk || !autoMountEnabled) return;
     const tried = new WeakSet(), queue = [];
     let entryBudget = EAGER_ENTRY_BUDGET, byteBudget = EAGER_TOTAL_BYTES, changed = false, lastPaint = Date.now();
-    const enqueue = list => { for (const f of list) if (!f.directory && !f.deleted && !f.archive && f.size > 0 && f.size <= EAGER_ARCHIVE_BYTES && ARCHIVE_NAME_RE.test(f.name) && !tried.has(f)) queue.push(f); };
+    const enqueue = list => { for (const f of list) if (!f.directory && !f.deleted && !f.unmapped && !f.archive && f.size > 0 && f.size <= EAGER_ARCHIVE_BYTES && ARCHIVE_NAME_RE.test(f.name) && !tried.has(f)) queue.push(f); };
     const stale = () => token !== autoMountToken || disk !== myDisk;
     enqueue(browseList());
     await wait(0);
@@ -17211,7 +17598,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   const treeCollapsed = new Set();
 
   function renderFolderTree() {
-    const files = browseList();
+    const files = browseList().filter(f => fsShowUnmappedRec || !f.unmapped);
     const rootTree = buildFolderTree(files);
     if($('treeDirCount')) $('treeDirCount').textContent = rootTree.children.size;
 
@@ -17303,7 +17690,7 @@ function clusterRawStats(cluster){const start=clusterSector(cluster)*disk.bps,en
   }
 
   /* ---- Filesystem explorer: sortable, filesystem-aware columns ---- */
-  let fsSortKey=null, fsSortDir=1, fsShowDeleted=true;
+  let fsSortKey=null, fsSortDir=1, fsShowDeleted=true, fsShowUnmappedRec=true;
   const fsCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
   const MAC_TYPE_HINTS={APPL:'Application',TEXT:'Plain text',PICT:'PICT picture',PNTG:'MacPaint picture',ZSYS:'System file',INIT:'System extension (INIT)',cdev:'Control panel',rdev:'Chooser extension',FNDR:'Finder',PREF:'Preferences',DFIL:'Desk accessory',FFIL:'Font file',FONT:'Font',sfil:'Font suitcase',ttro:'SimpleText document',CDEV:'Control panel',DRVR:'Driver'};
   const FAT_ATTR_FLAGS=[[0x02,'H','Hidden'],[0x04,'S','System'],[0x20,'A','Archive']];
@@ -17365,6 +17752,17 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
       $('showDeleted').checked = fsShowDeleted;
       $('showDeleted').onchange = e => { fsShowDeleted = e.target.checked; renderDirectoryView(); };
     }
+    const recTotal = allFiles.filter(f => f.unmapped && !f.directory).length;
+    if ($('showUnmappedRecWrap')) {
+      $('showUnmappedRecWrap').classList.toggle('hidden', !recTotal);
+      $('showUnmappedRecLabel').textContent = 'Show unmapped recovered (' + recTotal + ')';
+      $('showUnmappedRec').checked = fsShowUnmappedRec;
+      $('showUnmappedRec').onchange = e => {
+        fsShowUnmappedRec = e.target.checked;
+        if (!fsShowUnmappedRec && currentFolderPath.startsWith('[Unmapped Recovered]')) currentFolderPath = '';
+        renderDirectoryView();
+      };
+    }
 
     // header: keep the select-all checkbox cell, regenerate the rest for this filesystem
     const head = $('fileHead');
@@ -17395,6 +17793,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
       filtered = allFiles.filter(f => parentPath(f.path) === currentFolderPath);
     }
     if (!fsShowDeleted) filtered = filtered.filter(f => !f.deleted);
+    if (!fsShowUnmappedRec) filtered = filtered.filter(f => !f.unmapped);
 
     // folders first in folder view; otherwise honour the chosen column (default: name / path)
     filtered = filtered.slice().sort((a, b) => {
@@ -17406,14 +17805,20 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     });
 
     const delShown = filtered.filter(f => f.deleted).length;
-    if ($('fileCount')) $('fileCount').textContent = filtered.length + ' entries' + (delShown ? ' \u00B7 ' + delShown + ' deleted' : '');
+    const recShown = filtered.filter(f => f.unmapped && !f.directory).length;
+    if ($('fileCount')) $('fileCount').textContent = filtered.length + ' entries' + (delShown ? ' \u00B7 ' + delShown + ' deleted' : '') + (recShown ? ' \u00B7 ' + recShown + ' recovered' : '');
 
     if ($('fileRows')) {
       const idxOf = new Map(allFiles.map((f, i) => [f, i]));
       $('fileRows').innerHTML = filtered.length ? filtered.map(x => {
         const originalIndex = idxOf.get(x), del = !!x.deleted;
+        const recSt = (x.recover && x.recover.status) || 'none';
         const typeCell = del
-          ? '<span class="badge del-badge" data-recover="' + esc(x.recover.status) + '" title="' + esc(deletedNote(x)) + '">' + esc(RECOVER_LABEL[x.recover.status] || 'Deleted') + '</span>'
+          ? '<span class="badge del-badge" data-recover="' + esc(recSt) + '" title="' + esc(deletedNote(x)) + '">' + esc(RECOVER_LABEL[recSt] || 'Deleted') + '</span>'
+          : x.unmapped && !x.directory
+          ? '<span class="badge rec-badge" data-rec="' + esc(x.recStatus || 'carved') + '" title="' + esc(x.note || '') + '">' + esc(x.recStatus === 'intact' ? 'Recovered \u00B7 intact' : x.recStatus === 'partial' ? 'Recovered \u00B7 partial' : x.recStatus === 'overwritten' ? 'Catalog \u00B7 overwritten' : 'Recovered \u00B7 carved') + '</span>'
+          : x.unmapped && x.directory
+          ? '<span class="badge rec-badge" data-rec="carved" title="' + esc(x.note || '') + '">RECOVERED</span>'
           : x.archive ? '<span class="badge" title="' + esc(x.archiveType + ' archive, opened') + '">ARCHIVE</span>'
           : x.unsupported ? '<span class="badge del-badge" title="' + esc(x.note) + '">NOT UNPACKABLE</span>'
           : '<span class="badge">' + (x.directory ? 'DIR' : 'FILE') + '</span>';
@@ -17431,8 +17836,8 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
           if (c.key === 'mod') return '<td class="mono">' + esc(x.modified || '\u2014') + '</td>';
           return '';
         }).join('');
-        return `<tr class="file-row${del ? ' deleted' : ''}" tabindex="0" data-file-index="${originalIndex}" data-cluster="${x.cluster === undefined ? '' : x.cluster}">
-          <td class="file-select-cell"><input class="file-select" type="checkbox" aria-label="Select ${x.directory ? 'folder ' : ''}${esc(x.path)}" ${x.directory && x.deleted ? 'disabled' : ''} ${selectedExportFiles.has(originalIndex) ? 'checked' : ''}></td>
+        return `<tr class="file-row${del ? ' deleted' : ''}${x.unmapped ? ' unmapped-rec' : ''}" tabindex="0" data-file-index="${originalIndex}" data-cluster="${x.cluster === undefined ? '' : x.cluster}">
+          <td class="file-select-cell"><input class="file-select" type="checkbox" aria-label="Select ${x.directory ? 'folder ' : ''}${esc(x.path)}" ${(x.directory && x.deleted) || x.recStatus === 'overwritten' ? 'disabled' : ''} ${selectedExportFiles.has(originalIndex) ? 'checked' : ''}></td>
           <td><span class="filename"${x.note ? ' title="' + esc(x.note) + '"' : ''}>${x.archive ? '\uD83D\uDCE6 ' : x.directory ? '<span class="ico-folder">' + FOLDER_SVG_CLOSED + '</span>' : '\uD83D\uDCC4 '}${esc(x.name)}</span>${(() => { const st = fillInfo(x); return st ? ' <span class="badge fill-badge" title="' + esc(fillWhy(st)) + '">\u26A0 ' + esc(fillBadge(st)) + '</span>' : ''; })()}<br><span class="filekind">${esc(x.path)}</span></td>
           <td>${typeCell}</td>${extra}
           <td class="mono">${x.directory && !x.archive ? '\u2014' : isMac && !x.virtual ? sizeFmt((Number(x.size)||0) + (Number(x.resourceSize)||0)) : sizeFmt(x.size)}</td>
@@ -17502,7 +17907,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
       if(nDirs)parts.push(nDirs+' folder'+(nDirs===1?'':'s'));
       $('exportSelected').textContent=count?'Export '+parts.join(' + ')+' (.zip)':'Export checked files (.zip)';
     }
-    const live=files.map((f,i)=>[f,i]).filter(([f])=>!f.directory&&(!f.deleted||fsShowDeleted)).map(([,i])=>i);
+    const live=files.map((f,i)=>[f,i]).filter(([f])=>!f.directory&&f.recStatus!=='overwritten'&&(!f.deleted||fsShowDeleted)&&(!f.unmapped||fsShowUnmappedRec)).map(([,i])=>i);
     const all=live.length, liveSel=live.filter(i=>selectedExportFiles.has(i)).length;
     if($('selectAllFiles')) {
       $('selectAllFiles').disabled=all===0&&!files.some(f=>f.directory&&!f.deleted);
@@ -17668,14 +18073,109 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
   function bootRegionClass(offset,d){const label=bootRegion(offset,d);if(label==='Entry jump')return 'jump';if(label==='OEM identifier')return 'oem';if(label==='BPB / extended BPB')return 'bpb';if(label==='Boot signature')return 'signature';return 'code'}
   /* Atari ST boot sector: 60 xx branch, bytes 0x02-0x07 unused, 3-byte disk serial at 0x08, and a 16-bit checksum at 0x1FE (big-endian words sum to 0x1234 when executable). DOS boot sectors keep the 8-byte OEM name at 0x03. */
   function hexBytes(start,len){return Array.from(bytes.slice(start,start+len),b=>hex(b)).join(' ')}
-  function bootOemRows(atariOnly){if(bytes[0]===0x60)return [['0x002','OEM (Atari ST, 6 bytes; "Loader" if bootable)',ascii(2,6)],['0x008','Disk serial number (Atari ST, low 24 bits)',hexBytes(8,3)]];return atariOnly?[]:[['0x003','OEM identifier',ascii(3,8)]]}
+  const OEM_DB=[
+    [/^IBM PNCI/i,'Norton Utilities non-bootable / Safe Format (Peter Norton Computing Inc.)'],
+    [/^PSA\s*1\.04/i,'Phoenix Software Associates OEM MS-DOS 2.11 FORMAT (BOOT v1.04)'],
+    [/^PSA\s/i,'Phoenix Software Associates OEM MS-DOS'],
+    [/^IBM\s+2\./i,'IBM PC-DOS 2.x'],
+    [/^IBM\s+3\.0/i,'IBM PC-DOS 3.0'],
+    [/^IBM\s+3\.1/i,'IBM PC-DOS 3.1'],
+    [/^IBM\s+3\.2/i,'IBM PC-DOS 3.2'],
+    [/^IBM\s+3\.3/i,'IBM PC-DOS 3.3'],
+    [/^IBM\s+4\./i,'IBM PC-DOS 4.x'],
+    [/^IBM\s+5\./i,'IBM PC-DOS 5.x'],
+    [/^IBM\s+6\./i,'IBM PC-DOS 6.x'],
+    [/^IBM\s+7\./i,'IBM PC-DOS 7.x / 2000'],
+    [/^IBM\s+20\./i,'IBM OS/2 Warp'],
+    [/^IBM\s/i,'IBM PC-DOS / OS/2'],
+    [/^MSDOS2\./i,'Microsoft MS-DOS 2.x'],
+    [/^MSDOS3\.2/i,'Microsoft MS-DOS 3.2'],
+    [/^MSDOS3\.3/i,'Microsoft MS-DOS 3.3'],
+    [/^MSDOS4\./i,'Microsoft MS-DOS 4.x'],
+    [/^MSDOS5\./i,'Microsoft MS-DOS 5.0 / 6.x / Windows NT'],
+    [/^MSDOS6\./i,'Microsoft MS-DOS 6.x'],
+    [/^MSDOS/i,'Microsoft MS-DOS'],
+    [/^MSWIN4\.0/i,'Microsoft Windows 95'],
+    [/^MSWIN4\.1/i,'Microsoft Windows 95 OSR2 / 98 / ME'],
+    [/^WINIMAGE/i,'WinImage virtual floppy formatter'],
+    [/^PCBackup/i,'Central Point PC Backup (PC Tools 5–6)'],
+    [/^CPS/i,'Central Point Software'],
+    [/^TANDY/i,'Tandy / Radio Shack OEM MS-DOS'],
+    [/^COMPAQ/i,'Compaq OEM MS-DOS'],
+    [/^NEC/i,'NEC OEM MS-DOS'],
+    [/^ZENITH/i,'Zenith Data Systems OEM MS-DOS'],
+    [/^DRDOS|^NWDOS|^OPENDOS/i,'Digital Research / Novell DR-DOS'],
+    [/^FRDOS|^FreeDOS/i,'FreeDOS'],
+    [/^mkdosfs|^mkfs\.fat/i,'Linux dosfstools (mkfs.fat)'],
+    [/^BSD|^NetBSD|^FreeBSD/i,'BSD newfs_msdos'],
+    [/^MSX|^NEXTOR/i,'MSX-DOS / Nextor'],
+    [/^SYSLINUX/i,'SYSLINUX bootloader'],
+    [/^Loader/i,'Atari ST TOS bootable disk'],
+    [/^NTFS/i,'Windows NT NTFS'],
+    [/^EXFAT/i,'Microsoft exFAT']
+  ];
+  function lookupOem(raw){
+    const s=String(raw||'').replace(/[\x00-\x1f\x7f-\xff]/g,' ').trim();
+    if(!s)return '';
+    for(const [re,desc] of OEM_DB)if(re.test(s))return desc;
+    return '';
+  }
+  function bootOemRows(atariOnly){if(bytes[0]===0x60)return [['0x002','OEM (Atari ST, 6 bytes; "Loader" if bootable)',ascii(2,6)],['0x008','Disk serial number (Atari ST, low 24 bits)',hexBytes(8,3)]];if(atariOnly)return [];const rawOem=ascii(3,8),oemDesc=lookupOem(rawOem);return [['0x003','OEM identifier',rawOem+(oemDesc?' · '+oemDesc:'')]]}
   function atariChecksumText(){let s=0;for(let i=0;i<256;i++)s=(s+(bytes[2*i]<<8|bytes[2*i+1]))&0xFFFF;const stored=bytes[510]<<8|bytes[511],h4=v=>v.toString(16).toUpperCase().padStart(4,'0');return '0x'+h4(stored)+' · words sum 0x'+h4(s)+(s===0x1234?' (executable)':' (not 0x1234, so not executable)')}
   function bootSigRow(sig,missing){if(bytes[0]===0x60)return ['0x1FE','Boot checksum (Atari ST, sum must be 0x1234)',atariChecksumText()+(ascii(2,6)==='Loader'?'; OEM says Loader':'')];return ['0x1FE','Boot signature',sig?'0xAA55':missing]}
   /* 68000 BRA (Atari ST boot sectors): 60 dd is a 2-byte short branch; 60 00 dd dd is a word-displacement branch */
   function bootJumpBytesText(){if(bytes[0]===0x60)return bytes[1]===0?hex(bytes[0])+' '+hex(bytes[1])+' '+hex(bytes[2])+' '+hex(bytes[3]):hex(bytes[0])+' '+hex(bytes[1]);return hex(bytes[0])+hex(bytes[1])+hex(bytes[2])}
   function bootJumpDescription(){if(bytes[0]===0xeb){let displacement=bytes[1];if(displacement&0x80)displacement-=0x100;const target=2+displacement;return 'Short jump EB '+hex(bytes[1])+' → '+(target>=0&&target<512?'0x'+target.toString(16).toUpperCase().padStart(3,'0'):'outside sector')}if(bytes[0]===0xe9){let displacement=bytes[1]|bytes[2]<<8;if(displacement&0x8000)displacement-=0x10000;const target=3+displacement;return 'Near jump E9 '+hex(bytes[2])+hex(bytes[1])+' → '+(target>=0&&target<512?'0x'+target.toString(16).toUpperCase().padStart(3,'0'):'outside sector')}if(bytes[0]===0x60){if(bytes[1]!==0){let disp=bytes[1];if(disp&0x80)disp-=0x100;const target=2+disp;return 'Atari ST BRA.S 60 '+hex(bytes[1])+' → '+(target>=0&&target<512?'0x'+target.toString(16).toUpperCase().padStart(3,'0'):'outside sector')}let disp16=(bytes[2]<<8|bytes[3]);if(disp16&0x8000)disp16-=0x10000;const target16=2+disp16;return 'Atari ST BRA.W 60 00 '+hex(bytes[2])+hex(bytes[3])+' → '+(target16>=0&&target16<512?'0x'+target16.toString(16).toUpperCase().padStart(3,'0'):'outside sector')}return 'Entry bytes '+hex(bytes[0])+' '+hex(bytes[1])+' '+hex(bytes[2])+' (unrecognized jump form)'}
   function extractBootStrings(){const found=[],limit=Math.min(510,bytes.length);let i=0;while(i<limit){if(bytes[i]<32||bytes[i]>126){i++;continue}const start=i;while(i<limit&&bytes[i]>=32&&bytes[i]<=126)i++;const text=Array.from(bytes.slice(start,i),b=>String.fromCharCode(b)).join('').trim();if(text.length>=4)found.push({start,end:i-1,text,region:bootRegion(start,disk)})}return found}
-  function renderBootInspector(d){const isUfs=d.fsType==='NEXTSTEP_UFS1',isTar=d.fsType==='SUN_TAR',isMac=!!(d.fsType&&d.fsType.startsWith('MAC_')),codeStart=(isUfs||isTar)?512:(d.valid&&d.fatType==='FAT32'?0x5a:0x3e),codeLabel=(isUfs||isTar)?'Raw image-start bytes (not a FAT boot sector)':isMac?'Macintosh startup blocks':d.valid?(d.fatType+' code region'):'Common FAT code region (unverified)',sigA=bytes.length>510?bytes[510]:null,sigB=bytes.length>511?bytes[511]:null,validSignature=sigA===0x55&&sigB===0xaa,signatureText=(sigA===null?'—':hex(sigA))+' '+(sigB===null?'—':hex(sigB));$('bootFormat').textContent=d.valid?d.fatType+' BOOT SECTOR':isTar?(d.archiveBadge||'SUN TAR ARCHIVE'):isUfs?'UFS1 IMAGE':isMac?'MACINTOSH IMAGE':d.formatLabel?String(d.formatLabel).toUpperCase():'RAW / UNKNOWN';const facts=d.foreign&&d.bootFacts?d.bootFacts:(isUfs||isTar)?[['Image start','Raw first 512 bytes; no FAT boot semantics assumed'],['Filesystem type',d.formatLabel||'Unix Archive / Superblock'],['Bytes at 0x1FE',signatureText]]:isMac?[['Filesystem',d.fsType==='MAC_MFS'?'Macintosh File System (MFS)':'Hierarchical File System (HFS)'],['Volume',d.volLabel||'Unnamed Macintosh volume'],['Floppy geometry',d.mac.label+' · '+d.mac.cylinders+' tracks · '+d.mac.heads+' head(s)']]:[['Entry instruction',bootJumpDescription()],['Code bytes','0x'+codeStart.toString(16).toUpperCase().padStart(3,'0')+'–0x1FD · '+codeLabel],['Signature',validSignature?'Valid 0x55AA signature':'Missing / invalid · '+signatureText]];$('bootFacts').innerHTML=facts.map(x=>'<div class="boot-fact"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong></div>').join('');const rowHtml=[];for(let start=0;start<Math.min(512,bytes.length);start+=16){const end=Math.min(start+16,bytes.length),regions=new Set(),hexHtml=[],asciiChars=[];for(let offset=start;offset<end;offset++){const label=bootRegion(offset,d),cls=bootRegionClass(offset,d);regions.add(label);hexHtml.push('<span class="boot-byte '+cls+'" title="0x'+offset.toString(16).toUpperCase().padStart(3,'0')+' · '+esc(label)+'">'+hex(bytes[offset])+'</span>');asciiChars.push(bytes[offset]>=32&&bytes[offset]<=126?String.fromCharCode(bytes[offset]):'.')}rowHtml.push('<tr><td>0x'+start.toString(16).toUpperCase().padStart(3,'0')+'</td><td>'+hexHtml.join(' ')+'</td><td>'+esc(asciiChars.join(''))+'</td><td>'+esc(Array.from(regions).join(' · '))+'</td></tr>')}$('bootRows').innerHTML=rowHtml.join('');const strings=extractBootStrings(),maxStrings=32;$('bootStrings').innerHTML=strings.length?strings.slice(0,maxStrings).map(item=>'<div class="boot-string"><code>0x'+item.start.toString(16).toUpperCase().padStart(3,'0')+'</code><span>'+esc(item.text)+'</span><small>'+esc(item.region)+'</small></div>').join('')+(strings.length>maxStrings?'<div class="boot-empty">Showing '+maxStrings+' of '+strings.length+' printable runs.</div>':''):'<div class="boot-empty">No printable ASCII runs of four or more characters found.</div>';$('bootSignatureDetails').innerHTML=d.foreign?'<strong>'+esc(d.bootLabel||'First sector')+'</strong><br>'+esc(d.bootNote||'This format has no FAT boot signature.')+'<br>Bytes at 0x1FE: '+signatureText+'<br>Not interpreted as a FAT boot signature.':(isUfs||isTar)?'<strong>Raw image bytes</strong><br>Offset: 0x1FE–0x1FF<br>On-disk bytes: '+signatureText+'<br>Not interpreted as a FAT boot signature.':isMac?'<strong>Macintosh startup blocks</strong><br>First 1,024 bytes contain Macintosh boot information; the DOS 0x55AA rule does not apply.':'<strong>'+(validSignature?'Signature valid':'Signature missing or invalid')+'</strong><br>Offset: 0x1FE–0x1FF<br>On-disk bytes: '+signatureText+'<br>Expected bytes: 55 AA<br>Little-endian word: '+(sigA===null||sigB===null?'—':'0x'+hex(sigB)+hex(sigA))+' (0xAA55 expected)'}
+  function renderBootInspector(d){const isUfs=d.fsType==='NEXTSTEP_UFS1',isTar=d.fsType==='SUN_TAR',isMac=!!(d.fsType&&d.fsType.startsWith('MAC_')),codeStart=(isUfs||isTar)?512:(d.valid&&d.fatType==='FAT32'?0x5a:0x3e),codeLabel=(isUfs||isTar)?'Raw image-start bytes (not a FAT boot sector)':isMac?'Macintosh startup blocks':d.valid?(d.fatType+' code region'):'Common FAT code region (unverified)',sigA=bytes.length>510?bytes[510]:null,sigB=bytes.length>511?bytes[511]:null,validSignature=sigA===0x55&&sigB===0xaa,signatureText=(sigA===null?'—':hex(sigA))+' '+(sigB===null?'—':hex(sigB));$('bootFormat').textContent=d.valid?d.fatType+' BOOT SECTOR':isTar?(d.archiveBadge||'SUN TAR ARCHIVE'):isUfs?'UFS1 IMAGE':isMac?'MACINTOSH IMAGE':d.formatLabel?String(d.formatLabel).toUpperCase():'RAW / UNKNOWN';const facts=d.foreign&&d.bootFacts?d.bootFacts:(isUfs||isTar)?[['Image start','Raw first 512 bytes; no FAT boot semantics assumed'],['Filesystem type',d.formatLabel||'Unix Archive / Superblock'],['Bytes at 0x1FE',signatureText]]:isMac?[['Filesystem',d.fsType==='MAC_MFS'?'Macintosh File System (MFS)':'Hierarchical File System (HFS)'],['Volume',d.volLabel||'Unnamed Macintosh volume'],['Floppy geometry',d.mac.label+' · '+d.mac.cylinders+' tracks · '+d.mac.heads+' head(s)']]:(()=>{const rawO=ascii(3,8),descO=lookupOem(rawO);return [['Entry instruction',bootJumpDescription()],['OEM / Formatter',rawO.trim()?(rawO.trim()+(descO?' — '+descO:'')):'(blank)'],['Code bytes','0x'+codeStart.toString(16).toUpperCase().padStart(3,'0')+'–0x1FD · '+codeLabel],['Signature',validSignature?'Valid 0x55AA signature':'Missing / invalid · '+signatureText]]})();$('bootFacts').innerHTML=facts.map(x=>'<div class="boot-fact"><span>'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong></div>').join('');const rowHtml=[];for(let start=0;start<Math.min(512,bytes.length);start+=16){const end=Math.min(start+16,bytes.length),regions=new Set(),hexHtml=[],asciiChars=[];for(let offset=start;offset<end;offset++){const label=bootRegion(offset,d),cls=bootRegionClass(offset,d);regions.add(label);hexHtml.push('<span class="boot-byte '+cls+'" title="0x'+offset.toString(16).toUpperCase().padStart(3,'0')+' · '+esc(label)+'">'+hex(bytes[offset])+'</span>');asciiChars.push(bytes[offset]>=32&&bytes[offset]<=126?String.fromCharCode(bytes[offset]):'.')}rowHtml.push('<tr><td>0x'+start.toString(16).toUpperCase().padStart(3,'0')+'</td><td>'+hexHtml.join(' ')+'</td><td>'+esc(asciiChars.join(''))+'</td><td>'+esc(Array.from(regions).join(' · '))+'</td></tr>')}$('bootRows').innerHTML=rowHtml.join('');const strings=extractBootStrings(),maxStrings=32;$('bootStrings').innerHTML=strings.length?strings.slice(0,maxStrings).map(item=>'<div class="boot-string"><code>0x'+item.start.toString(16).toUpperCase().padStart(3,'0')+'</code><span>'+esc(item.text)+'</span><small>'+esc(item.region)+'</small></div>').join('')+(strings.length>maxStrings?'<div class="boot-empty">Showing '+maxStrings+' of '+strings.length+' printable runs.</div>':''):'<div class="boot-empty">No printable ASCII runs of four or more characters found.</div>';$('bootSignatureDetails').innerHTML=d.foreign?'<strong>'+esc(d.bootLabel||'First sector')+'</strong><br>'+esc(d.bootNote||'This format has no FAT boot signature.')+'<br>Bytes at 0x1FE: '+signatureText+'<br>Not interpreted as a FAT boot signature.':(isUfs||isTar)?'<strong>Raw image bytes</strong><br>Offset: 0x1FE–0x1FF<br>On-disk bytes: '+signatureText+'<br>Not interpreted as a FAT boot signature.':isMac?'<strong>Macintosh startup blocks</strong><br>First 1,024 bytes contain Macintosh boot information; the DOS 0x55AA rule does not apply.':'<strong>'+(validSignature?'Signature valid':'Signature missing or invalid')+'</strong><br>Offset: 0x1FE–0x1FF<br>On-disk bytes: '+signatureText+'<br>Expected bytes: 55 AA<br>Little-endian word: '+(sigA===null||sigB===null?'—':'0x'+hex(sigB)+hex(sigA))+' (0xAA55 expected)';renderSnapshotBootComparison(d)}
+  function renderSnapshotBootComparison(d){
+    const panel=$('snapshotBootPanel'),body=$('snapshotBootBody');
+    if(!panel||!body)return;
+    const snaps=(d&&d.unformatSnapshots)||[];
+    if(!snaps.length){panel.classList.add('hidden');body.innerHTML='';return}
+    panel.classList.remove('hidden');
+    $('snapshotBootBadge').textContent=snaps.length===1?snaps[0].kind+' · LBA '+snaps[0].bootLba:snaps.length+' SNAPSHOTS';
+    const curOem=ascii(3,8),curOemDesc=lookupOem(curOem);
+    const curSig=(bytes.length>511&&bytes[510]===0x55&&bytes[511]===0xaa);
+    const curStrs=extractBootStrings().map(x=>x.text).slice(0,6).join(' · ')||'—';
+    const curBpb={
+      bps:d.bps||0,spc:d.spc||0,reserved:d.reserved||0,fats:d.fats||0,
+      rootEntries:d.rootEntries||0,totalSectors:d.total||0,media:bytes[21]||0,
+      spf:d.sectorsPerFat||0,spt:d.spt||0,heads:d.heads||0
+    };
+    body.innerHTML=snaps.map((sn)=>{
+      const snDesc=lookupOem(sn.oem);
+      const snStrs=(sn.strings||[]).map(x=>x.text).slice(0,8).join(' · ')||'—';
+      const rows=[
+        ['OEM ID',curOem.trim()+(curOemDesc?' ('+curOemDesc+')':''),sn.oem.trim()+(snDesc?' ('+snDesc+')':''),curOem.trim()!==sn.oem.trim()],
+        ['Boot signature',curSig?'Valid (0xAA55)':'Missing',sn.sigOk?'Valid (0xAA55)':'Missing',curSig!==sn.sigOk],
+        ['Bytes / sector',fmt(curBpb.bps),fmt(sn.bps),curBpb.bps!==sn.bps],
+        ['Sectors / cluster',fmt(curBpb.spc),fmt(sn.spc),curBpb.spc!==sn.spc],
+        ['Root entries',fmt(curBpb.rootEntries),fmt(sn.rootEntries),curBpb.rootEntries!==sn.rootEntries],
+        ['Total sectors',fmt(curBpb.totalSectors),fmt(sn.totalSectors),curBpb.totalSectors!==sn.totalSectors],
+        ['Media descriptor','0x'+hex(curBpb.media),'0x'+hex(sn.media),curBpb.media!==sn.media],
+        ['Geometry (SPT × Heads)',curBpb.spt+' × '+curBpb.heads,sn.spt+' × '+sn.heads,(curBpb.spt!==sn.spt||curBpb.heads!==sn.heads)],
+        ['Readable boot strings',curStrs,snStrs,curStrs!==snStrs]
+      ];
+      return '<div class="snap-card">'+
+        '<div class="snap-card-head"><div><strong>'+esc(sn.kind)+' snapshot</strong> <span class="quiet">· header LBA '+fmt(sn.headerLba)+' · saved boot LBA '+fmt(sn.bootLba)+' · saved FAT LBA '+fmt(sn.fatLba)+' · saved root LBA '+fmt(sn.rootLba)+'</span></div>'+
+        '<button type="button" class="btn sm" data-jump-lba="'+sn.bootLba+'">Inspect saved boot LBA '+fmt(sn.bootLba)+'</button></div>'+
+        '<table class="snap-cmp-table"><thead><tr><th>Field</th><th>Current boot sector (LBA 0)</th><th>Saved snapshot boot (LBA '+fmt(sn.bootLba)+')</th></tr></thead><tbody>'+
+        rows.map(r=>'<tr class="'+(r[3]?'snap-diff':'')+'"><td>'+esc(r[0])+'</td><td class="mono">'+esc(r[1])+'</td><td class="mono">'+esc(r[2])+'</td></tr>').join('')+
+        '</tbody></table></div>';
+    }).join('');
+    body.querySelectorAll('button[data-jump-lba]').forEach(btn=>{
+      btn.onclick=()=>{
+        const lba=Number(btn.dataset.jumpLba);
+        document.querySelectorAll('.tab-btn, .tab-pane').forEach(el=>el.classList.remove('active'));
+        const tbtn=document.querySelector('.tab-btn[data-target="disk-explorer-tab"]');
+        if(tbtn)tbtn.classList.add('active');
+        $('disk-explorer-tab').classList.add('active');
+        showSector(lba);
+        $('sectorInput').scrollIntoView({behavior:'smooth',block:'center'});
+      };
+    });
+  }
     
   /* ---------- Identify this image: a local fingerprint (sizes, dates, CRC32s; no file names) ----------
      Nothing is sent anywhere. Google and Google AI Mode open in a new tab only when their button is clicked. */
@@ -17768,6 +18268,9 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     $('maptype').textContent=d.valid?(d.volLabel||d.fatType):(d.formatLabel||'RAW IMAGE');
     renderDiskLayout();
     
+    const allBrowse=browseList();
+    renderSlackPanel(d,allBrowse);
+    clearRawSearch();
     $('bpbRows').innerHTML=d.boot.map(r=>'<tr data-glean-id="metadata-row-'+esc(String(r[1]).toLowerCase().replace(/[^a-z0-9]+/g,'-'))+'"><td class="mono">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="mono">'+esc(r[2])+'</td></tr>').join('');
     renderBootInspector(d);
     
@@ -17841,7 +18344,7 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     }
 
     if($('selectAllFiles')) {
-      $('selectAllFiles').onchange=e=>{const files=browseList();selectedExportFiles.clear();if(e.target.checked)files.forEach((file,index)=>{if(!file.deleted||(fsShowDeleted&&!file.directory))selectedExportFiles.add(index)});updateExportControls(files)};
+      $('selectAllFiles').onchange=e=>{const files=browseList();selectedExportFiles.clear();if(e.target.checked)files.forEach((file,index)=>{if(file.recStatus!=='overwritten'&&(!file.deleted||(fsShowDeleted&&!file.directory))&&(!file.unmapped||fsShowUnmappedRec))selectedExportFiles.add(index)});updateExportControls(files)};
     }
 
     $('chainRows').onclick=e=>{const row=e.target.closest('tr[data-chain-cluster],tr[data-ufs-lba]');if(!row)return;if(row.dataset.chainCluster!==undefined)selectCluster(Number(row.dataset.chainCluster));else showSector(Number(row.dataset.ufsLba))};
@@ -17993,19 +18496,166 @@ if(disk&&disk.foreign){cols.push({key:'kind',label:disk.kindLabel||'Type'});if(d
     }
     return fluxInfo._spanMap.get(n)||null;
   }
-  function showSector(n){
+  const slackCache=new WeakMap();
+  function scanFileSlack(d,entries){
+    if(!d||!d.valid||!d.bps||!d.spc)return {list:[],byLba:new Map()};
+    if(slackCache.has(d))return slackCache.get(d);
+    const bps=d.bps,spc=d.spc,clusBytes=bps*spc,byLba=new Map(),list=[];
+    for(const f of (entries||[])){
+      if(f.directory||f.deleted||f.virtual||f.recStatus==='overwritten'||!f.size||!f.chain||!f.chain.length)continue;
+      if(f.origChainLen&&f.chain.length<f.origChainLen)continue;
+      const usedInLast=f.size%clusBytes;
+      if(usedInLast===0)continue;
+      const lastClus=f.chain[f.chain.length-1];
+      if(lastClus<2)continue;
+      const firstLba=d.dataStart+(lastClus-2)*spc;
+      for(let s=0;s<spc;s++){
+        const secStartInClus=s*bps,secEndInClus=(s+1)*bps;
+        if(usedInLast>=secEndInClus)continue;
+        const lba=firstLba+s;
+        const secByteStart=lba*bps,secByteEnd=secByteStart+bps;
+        if(secByteEnd>bytes.length)continue;
+        const eofOff=Math.max(0,usedInLast-secStartInClus);
+        const slackBytes=bps-eofOff;
+        let nonZero=0;
+        const runs=[];let run='';
+        for(let q=eofOff;q<bps;q++){
+          const b=bytes[secByteStart+q];
+          if(b!==0&&b!==0xf6)nonZero++;
+          if(b>=32&&b<127)run+=String.fromCharCode(b);
+          else{if(run.trim().length>=4)runs.push(run.trim());run=''}
+        }
+        if(run.trim().length>=4)runs.push(run.trim());
+        const rec={lba,fileName:f.name,filePath:f.path||f.name,recovered:!!f.unmapped,eofOff,slackBytes,nonZero,kind:eofOff>0?'RAM slack':'Cluster slack',preview:runs.slice(0,4).join(' · ').slice(0,90)};
+        if(!byLba.has(lba))byLba.set(lba,rec);
+        if(nonZero>0)list.push(rec);
+      }
+    }
+    list.sort((a,b)=>a.lba-b.lba);
+    const out={list,byLba};
+    slackCache.set(d,out);
+    return out;
+  }
+  function renderSlackPanel(d,entries){
+    const panel=$('slackPanel'),tbody=$('slackRows'),sum=$('slackSummary');
+    if(!panel||!tbody)return;
+    const sc=scanFileSlack(d,entries);
+    if(!sc.list.length){panel.classList.add('hidden');tbody.innerHTML='';return}
+    panel.classList.remove('hidden');
+    const totNz=sc.list.reduce((a,x)=>a+x.nonZero,0);
+    sum.textContent='File slack space · '+fmt(sc.list.length)+' sector'+(sc.list.length===1?'':'s')+' with non-zero residual data ('+sizeFmt(totNz)+')';
+    tbody.innerHTML=sc.list.map(x=>'<tr data-slack-lba="'+x.lba+'"><td class="mono">'+fmt(x.lba)+'</td><td class="mono">'+esc(x.fileName)+(x.recovered?' <span class="badge">recovered</span>':'')+'</td><td>'+esc(x.kind)+'</td><td class="mono">0x'+x.eofOff.toString(16).toUpperCase().padStart(3,'0')+'</td><td class="mono">'+fmt(x.nonZero)+' / '+fmt(x.slackBytes)+' B</td><td class="mono muted">'+esc(x.preview||'—')+'</td></tr>').join('');
+    tbody.onclick=e=>{
+      const tr=e.target.closest('tr[data-slack-lba]');if(!tr)return;
+      showSector(Number(tr.dataset.slackLba));
+      $('sectorInput').scrollIntoView({behavior:'smooth',block:'center'});
+    };
+  }
+  function clearRawSearch(){
+    if($('rawSearchInput'))$('rawSearchInput').value='';
+    if($('rawSearchResults'))$('rawSearchResults').classList.add('hidden');
+    if($('rawSearchRows'))$('rawSearchRows').innerHTML='';
+    if($('rawSearchMeta'))$('rawSearchMeta').textContent='';
+  }
+  function runRawSearch(){
+    if(!disk||!bytes)return;
+    const q=($('rawSearchInput').value||'').trim(),mode=$('rawSearchMode').value;
+    const resBox=$('rawSearchResults'),tbody=$('rawSearchRows'),meta=$('rawSearchMeta');
+    if(!q){clearRawSearch();return}
+    let needle=null,ci=false;
+    if(mode==='hex'){
+      const cleaned=q.replace(/[^0-9a-fA-F]/g,'');
+      if(cleaned.length<2||cleaned.length%2){meta.textContent='Enter an even number of hex digits (e.g. 55 AA).';resBox.classList.add('hidden');return}
+      needle=new Uint8Array(cleaned.length/2);
+      for(let i=0;i<needle.length;i++)needle[i]=parseInt(cleaned.slice(i*2,i*2+2),16);
+    }else{
+      ci=(mode==='ascii-ci');
+      const s=ci?q.toLowerCase():q;
+      needle=new Uint8Array(s.length);
+      for(let i=0;i<s.length;i++)needle[i]=s.charCodeAt(i)&0xff;
+    }
+    if(!needle.length){clearRawSearch();return}
+    const bps=disk.bps||512,hits=[],MAX_HITS=200;
+    const nLen=needle.length,bLen=bytes.length;
+    for(let i=0;i<=bLen-nLen;i++){
+      let ok=true;
+      for(let k=0;k<nLen;k++){
+        let v=bytes[i+k];
+        if(ci&&v>=65&&v<=90)v+=32;
+        if(v!==needle[k]){ok=false;break}
+      }
+      if(ok){
+        const lba=Math.floor(i/bps),rel=i%bps;
+        const s0=Math.max(0,i-16),s1=Math.min(bLen,i+nLen+24);
+        let snip='';for(let j=s0;j<s1;j++){const c=bytes[j];snip+=c>=32&&c<127?String.fromCharCode(c):'.'}
+        hits.push({lba,off:i,rel,len:nLen,snip});
+        if(hits.length>=MAX_HITS)break;
+        i+=Math.max(0,nLen-1);
+      }
+    }
+    meta.textContent=hits.length?fmt(hits.length)+(hits.length>=MAX_HITS?'+':'')+' match'+(hits.length===1?'':'es')+' found':'No matches found';
+    if(!hits.length){resBox.classList.add('hidden');tbody.innerHTML='';return}
+    resBox.classList.remove('hidden');
+    const lbaOwnerName=lba=>{
+      if(disk.valid&&lba<disk.dataStart){
+        for(const r of (disk.regions||[]))if(lba>=r.start&&lba<r.start+r.sectors)return r.name;
+      }
+      const sc=slackCache.get(disk);
+      if(sc&&sc.byLba.has(lba))return sc.byLba.get(lba).fileName+' (slack)';
+      return 'LBA '+lba;
+    };
+    tbody.innerHTML=hits.map(h=>'<tr data-hit-lba="'+h.lba+'" data-hit-off="'+h.off+'" data-hit-len="'+h.len+'"><td class="mono">'+fmt(h.lba)+'</td><td class="mono">0x'+h.off.toString(16).toUpperCase().padStart(6,'0')+' (+0x'+h.rel.toString(16).toUpperCase().padStart(3,'0')+')</td><td>'+esc(lbaOwnerName(h.lba))+'</td><td class="mono muted">'+esc(h.snip)+'</td></tr>').join('');
+    tbody.onclick=e=>{
+      const tr=e.target.closest('tr[data-hit-lba]');if(!tr)return;
+      showSector(Number(tr.dataset.hitLba),{start:Number(tr.dataset.hitOff),end:Number(tr.dataset.hitOff)+Number(tr.dataset.hitLen)});
+    };
+    showSector(hits[0].lba,{start:hits[0].off,end:hits[0].off+hits[0].len});
+  }
+  if($('rawSearchBtn'))$('rawSearchBtn').onclick=runRawSearch;
+  if($('rawSearchClear'))$('rawSearchClear').onclick=()=>{clearRawSearch();if(disk)showSector(selectedSector)};
+  if($('rawSearchInput'))$('rawSearchInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();runRawSearch()}});
+
+  function showSector(n,hlRange){
     if(!disk)return;
     const max=Math.min(disk.total||Math.floor(bytes.length/disk.bps),Math.floor(bytes.length/disk.bps))-1;
     n=Math.max(0,Math.min(Number(n)||0,max));selectedSector=n;$('sectorInput').value=n;
     const span=flSpanAt(n);const start=span?span.start:n*disk.bps,end=Math.min(bytes.length,start+(span?span.len:disk.bps)),hexview=$('hexview');
     const sEnc=sectorAsciiEnc(disk,bytes.subarray(start,end));
+    const sc=slackCache.get(disk);
+    const slackInfo=(!span&&sc&&sc.byLba.has(n))?sc.byLba.get(n):null;
+    const slackAbs=slackInfo?(start+slackInfo.eofOff):Infinity;
+    const hlStart=hlRange?hlRange.start:-1,hlEnd=hlRange?hlRange.end:-1;
     let html='';
     for(let p=start;p<end;p+=16){
-      const row=bytes.slice(p,Math.min(p+16,end));
-      const hx=Array.from(row,hex).join(' '),asc=sEnc?Array.from(row,b=>agatAsciiChar(b,sEnc)).join(''):Array.from(row,b=>b>=32&&b<127?String.fromCharCode(b):'.').join('');
-      html+='<div class="hexrow"><span class="hexoff">'+p.toString(16).padStart(8,'0').toUpperCase()+'</span><span class="hexbytes">'+hx+'</span><span class="hexascii">'+esc(asc)+'</span></div>'
+      const rEnd=Math.min(p+16,end);
+      const hxParts=[],ascParts=[];
+      for(let q=p;q<rEnd;q++){
+        const b=bytes[q];
+        const isMatch=(q>=hlStart&&q<hlEnd);
+        const isSlack=(q>=slackAbs);
+        const isEof=(q===slackAbs&&slackInfo&&slackInfo.eofOff>0);
+        const cls=(isMatch?' hex-match':(isSlack?' hex-slack':''))+(isEof?' hex-eof':'');
+        const ch=sEnc?agatAsciiChar(b,sEnc):(b>=32&&b<127?String.fromCharCode(b):'.');
+        if(cls){
+          hxParts.push('<span class="hex-b'+cls+'">'+hex(b)+'</span>');
+          ascParts.push('<span class="hex-a'+cls+'">'+esc(ch)+'</span>');
+        }else{
+          hxParts.push(hex(b));
+          ascParts.push(esc(ch));
+        }
+      }
+      html+='<div class="hexrow"><span class="hexoff">'+p.toString(16).padStart(8,'0').toUpperCase()+'</span><span class="hexbytes">'+hxParts.join(' ')+'</span><span class="hexascii">'+ascParts.join('')+'</span></div>';
     }
     hexview.innerHTML=html;
+    const sb=$('slackBanner');
+    if(sb){
+      if(slackInfo){
+        sb.classList.remove('hidden');
+        sb.innerHTML='<strong>'+esc(slackInfo.kind)+' in '+esc(slackInfo.fileName)+'</strong>'+(slackInfo.recovered?' (recovered)':'')+': '+
+          (slackInfo.eofOff>0?'file data ends at offset <code>0x'+slackInfo.eofOff.toString(16).toUpperCase().padStart(3,'0')+'</code> ('+fmt(slackInfo.eofOff)+' B); remaining '+fmt(slackInfo.slackBytes)+' B are highlighted as slack':'entire sector lies past EOF inside the file’s last cluster')+
+          ' ('+fmt(slackInfo.nonZero)+' non-zero byte'+(slackInfo.nonZero===1?'':'s')+').';
+      }else sb.classList.add('hidden');
+    }
     $('sectorEncBox').classList.toggle('hidden',!disk.agat);
     $('sectorEncNow').textContent=sEnc?'→ '+(sEnc==='koi8'?'KOI-8':'KOI-7'):'';
     
