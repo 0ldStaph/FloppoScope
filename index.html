@@ -1000,10 +1000,9 @@ function recoverInfo(need,freeCount,size){
 }
 /* Volume labels come straight from on-disk bytes: drop blank / default / non-printable (garbage) labels instead of showing them */
 function cleanVolLabel(v){
-  v=String(v==null?'':v).replace(/[\x00\x20]+$/,'').replace(/^\x20+/,'');
-  if(!v||/^NO NAME$/i.test(v))return '';
-  if(/[^\x20-\x7e]/.test(v))return '';
-  return v;
+  v=String(v==null?'':v).replace(/[\x00\x20]+$/,'').replace(/^[\x20]+/,'');
+  if(!v)return '';
+  return v.replace(/[^\x20-\x7e]/g,'?').trim();
 }
 function baseDisk(o){
   if(o&&o.volLabel!=null)o.volLabel=cleanVolLabel(o.volLabel);
@@ -11033,7 +11032,7 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
 <script>
 (function(){
   'use strict';
-  const APP_VERSION='0.3.13'; // single source of truth: shown in the header and in exported reports
+  const APP_VERSION='0.3.14'; // single source of truth: shown in the header and in exported reports
   const $=id=>document.getElementById(id), E=$('fileInput'), status=$('status');
   {const v=document.getElementById('appVersion');if(v)v.textContent='v'+APP_VERSION}
   let fluxInfo=null, currentName='', retroInfo={container:'',hint:{},note:''}, bytes=null, view=null, disk=null, selectedSector=0, selectedFileSectors=new Set(), selectedClusterSectors=new Set(), selectedFile=null, selectedCluster=null, selectedExportFiles=new Set(), previewObjectUrl=null;
@@ -15451,7 +15450,29 @@ DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0N
     const fatstats=scanFat(fatType,bps,sectorsPerFat,clusters);
     /* PC Backup data files (PCBACKUP.nnn) use a proprietary compressed stream that this viewer does not decode, so their contents are reported as not verified */
     if(platform&&/PC Backup/.test(platform))for(const e of entries)if(!e.directory&&/^PCBACKUP\.\d{3}$/i.test(String(e.name||'')))e.note='PC Backup data stream: the contents use Central Point\'s proprietary format and were not decoded, so they are not verified.';
-    return {valid:true,bps,spc,reserved,fats,roots,total,sectorsPerFat,media,spt,heads,hidden,rootSectors,rootStart,dataStart,clusters,fatType,fat32,rootCluster,volLabel,serial,actualSectors,usable,regions,boot:b,fileEntries:entries,fatstats,platform,platformBasis};
+        const dirVolLabel=(()=>{
+      const endOff=Math.min(bytes.length,(rootStart+rootSectors)*bps);
+      for(let o=rootStart*bps;o+32<=endOff;o+=32){
+        const b0=bytes[o],attr=bytes[o+11];
+        if(b0===0x00)break;
+        if(b0===0xe5||(attr&0x0f)===0x0f)continue;
+        if(!(attr&0x08))continue;
+        const raw11=bytes.subarray(o,o+11);
+        let end=raw11.indexOf(0);
+        if(end<0)end=11;
+        let s='';
+        for(let i=0;i<end;i++){
+          const c=raw11[i];
+          s+=(c>=0x20&&c<=0x7e)?String.fromCharCode(c):(c>=0x80?'?':' ');
+        }
+        s=s.replace(/\s+$/,'').replace(/^\s+/,'');
+        if(s)return s;
+      }
+      return '';
+    })();
+    const oemFallback=String.fromCharCode(...bytes.slice(3,11)).replace(/[\x00-\x1f\x7f-\xff]/g,' ').trim();
+    const effectiveVolLabel=volLabel||dirVolLabel||(oemFallback?oemFallback+' (OEM)':'NO NAME');
+    return {valid:true,bps,spc,reserved,fats,roots,total,sectorsPerFat,media,spt,heads,hidden,rootSectors,rootStart,dataStart,clusters,fatType,fat32,rootCluster,volLabel:effectiveVolLabel,serial,actualSectors,usable,regions,boot:b,fileEntries:entries,fatstats,platform,platformBasis};
   }
   /* Rows describing a CPC DSK container (header, track table, layouts, FDC status) for the DETAILS / boot-inspector table */
   function cpcDetailRows(){
