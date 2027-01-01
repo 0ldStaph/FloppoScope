@@ -2,14 +2,14 @@
 
 ![](./assets/hero_image.png)
 
-A shipped 1990 game disk wasn't supposed to carry a freelancer's confession, a studio's failed port, or a debate over the hero's skin tone--yet sector-by-sector cloning handed all of it to anyone who bothered to look. While testing [FloppoScope](https://github.com/0ldStaph/FloppoScope), a browser-based floppy analyzer, on Internet Archive images, dropping in Disk 1 of [*Prince of Persia* v1.1 for MS-DOS](https://archive.org/details/prince-of-persia-v-1.1-1990-broderbund-software-inc.-kfx-360k/) turned up 119 KB of unmapped data tucked behind a completely normal 360 KB 5.25-inch layout.
+A shipped 1990 game disk was not supposed to carry a freelancer's confession. It also should not have kept a studio's failed port or a debate over the hero's skin tone. Sector-by-sector cloning handed all of it to anyone who bothered to look. I was testing [FloppoScope](https://github.com/0ldStaph/FloppoScope), my browser-based floppy analyzer, on Internet Archive images. Disk 1 of [*Prince of Persia* v1.1 for MS-DOS](https://archive.org/details/prince-of-persia-v-1.1-1990-broderbund-software-inc.-kfx-360k/) looked routine at first. Past the game files, 119 KB of unallocated space was still full of data.
 
 ![Screenshot of disk1.ima in FloppoScope's file list showing high-level image details](./assets/image_list.png)
 *Screenshot of disk1.ima in FloppoScope's file list showing high-level details.*
 
 ## Glowing Pink Sectors Hide a 1989 Confession
 
-FloppoScope maps tracks and sectors by density and flags ASCII runs in bright pink. On this image, the outer third was full of 238 unmapped sectors--compressed blocks broken up by pink text streaks. Flipping on **Show sectors -> Unmapped** dimmed the retail files and left a 913-byte unindexed note sitting in the raw bytes: an August 21, 1989 letter from freelance artist [Jim St. Louis](https://www.oldgames.sk/en/person/james-st-louis) to creator [Jordan Mechner](https://en.wikipedia.org/wiki/Jordan_Mechner).
+FloppoScope colors sectors by density and flags ASCII text in bright pink. On this image, the final third was full of 238 unmapped sectors. Compressed blocks were broken up by pink text streaks. Flipping on **Show sectors -> Unmapped** dimmed the retail game files. A 913-byte note stood out in the pink sectors. It was an August 21, 1989 letter from freelance artist [Jim St. Louis](https://www.oldgames.sk/en/person/james-st-louis) to creator [Jordan Mechner](https://en.wikipedia.org/wiki/Jordan_Mechner).
 
 ![Dimming the 1990 retail files leaves 119 unmapped clusters glowing, and clicking a single pink sector reveals a forgotten 1989 letter inside the hex view.](./assets/disk_layout.png)
 *Dimming the 1990 retail files leaves 119 unmapped clusters glowing, and clicking a single pink sector reveals a forgotten 1989 letter inside the hex view.*
@@ -46,7 +46,7 @@ I'm enjoying it and learning useful things.
                POB 100
 ```
 
-It's peak late-'80s dev workflow: snail-mail off-site backups against building fires, a downed BBS met with "Oh well," and a freelancer voluntarily capping a 120-hour retouching quote while wrangling EGA's color limits.
+It's peak late-80s dev workflow. Backups went out by snail mail in case of a building fire. A downed BBS got an "Oh well." A freelancer capped his own 120-hour retouching quote while fighting EGA's color limits.
 
 ## One Floppy, Three Eras, and a Dev's Fingerprint
 
@@ -89,7 +89,7 @@ Following the `FRECOVER` allocation map recovered four intact `.LBM` sheets plus
 ![E1A1J1 sprite sheet](./assets/E1A1J1_4x.png)
 *`E1A1J1.LBM` (August 16, 1989): St. Louis's color and dither pitch to Mechner.*
 
-In the shipped game, the Prince kept high-contrast white/blonde styling to pop against dark bricks. Worse, Mechner's journals note that in January 1990 he ended up redrawing and recoloring the character animations himself over two weeks--yet kept St. Louis in the credits alongside Leila Bronstein and Avril Harrison. Between Mechner's rewrite and the June 1990 reformat, the art got overwritten twice--only for sector-level duplication to ship the scraps anyway.
+In the shipped game, the Prince kept high-contrast white and blonde styling. That helped him pop against dark bricks. Worse, Mechner's journals say he spent two weeks in January 1990 redrawing and recoloring the character animations himself. Even so, St. Louis stayed in the credits alongside Leila Bronstein and Avril Harrison. Mechner's rewrite and the June 1990 reformat overwrote the art twice. Sector-level duplication still shipped the scraps.
 
 ## X-Ray Recovery Built Straight Into FloppoScope
 
